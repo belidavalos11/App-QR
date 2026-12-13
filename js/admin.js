@@ -368,6 +368,7 @@ function startGuestsListener() {
 
       updateCounters();
       renderGuests();
+      if (currentIsSuperAdmin) renderTicketRequests();
     },
     (error) => {
       console.error("Error al escuchar invitados:", error);
@@ -800,7 +801,25 @@ async function deleteGuest(guest) {
   if (!confirmed) return;
 
   try {
-    await deleteDoc(doc(db, COLLECTION_NAME, guest.token || guest.id));
+    const token = guest.token || guest.id;
+    const batch = writeBatch(db);
+    batch.delete(doc(db, COLLECTION_NAME, token));
+
+    // Si el invitado tenía una solicitud de entrada asociada, eliminarla también
+    // para que pueda volver a solicitar una entrada nueva si se lo vuelve a invitar
+    const linkedRequests = solicitudesEntradas.filter(
+      (r) =>
+        (guest.uid && (r.uid === guest.uid || r.id === guest.uid)) ||
+        r.ticketToken === token
+    );
+    for (const req of linkedRequests) {
+      batch.delete(doc(db, TICKET_REQUESTS_COLLECTION, req.uid || req.id));
+    }
+    if (guest.uid && linkedRequests.length === 0) {
+      batch.delete(doc(db, TICKET_REQUESTS_COLLECTION, guest.uid));
+    }
+
+    await batch.commit();
   } catch (err) {
     console.error("Error al eliminar invitado:", err);
     alert("No se pudo eliminar el invitado. Revisá tu conexión.");
@@ -1354,8 +1373,35 @@ function renderTicketRequests() {
           </div>
         `;
       } else if (req.estado === "aprobada") {
-        badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Aprobada</span>`;
-        actions = `<span class="text-xs text-emerald-700 font-medium">QR habilitado</span>`;
+        const ticketStillExists = invitados.some(
+          (g) => (g.token || g.id) === req.ticketToken
+        );
+        if (ticketStillExists) {
+          badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300">Aprobada</span>`;
+          actions = `<span class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">QR habilitado</span>`;
+        } else {
+          badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">Entrada eliminada</span>`;
+          actions = `
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                data-ticket-action="approve"
+                data-uid="${uid}"
+                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+              >
+                Generar QR nuevo
+              </button>
+              <button
+                type="button"
+                data-ticket-action="delete"
+                data-uid="${uid}"
+                class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+              >
+                Borrar solicitud
+              </button>
+            </div>
+          `;
+        }
       } else {
         badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Rechazada</span>`;
         actions = `
@@ -1400,6 +1446,11 @@ ticketRequestsContainer?.addEventListener("click", async (e) => {
 
   try {
     const reqRef = doc(db, TICKET_REQUESTS_COLLECTION, uid);
+
+    if (action === "delete") {
+      await deleteDoc(reqRef);
+      return;
+    }
 
     if (action === "reject") {
       await updateDoc(reqRef, {
