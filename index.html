@@ -105,6 +105,7 @@
           <a
             href="#section-import"
             data-menu-link
+            data-open-accordion="import"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 text-sm font-medium transition"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -116,6 +117,7 @@
           <a
             href="#section-manual"
             data-menu-link
+            data-open-accordion="manual"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 text-sm font-medium transition"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -127,6 +129,7 @@
           <a
             href="#section-lista"
             data-menu-link
+            data-open-accordion="lista"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 text-sm font-medium transition"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -151,137 +154,230 @@
       </aside>
     </div>
 
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       <!-- Contadores en tiempo real -->
-      <section class="grid grid-cols-3 gap-3 sm:gap-4">
-        <div class="bg-white rounded-2xl border border-zinc-200/90 p-4 sm:p-5 shadow-xs">
-          <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Total</p>
-          <p id="stat-total" class="text-2xl sm:text-3xl font-black text-zinc-950 mt-1">0</p>
+      <section class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl border border-zinc-200/90 p-3.5 sm:p-4 text-center shadow-xs">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Total</p>
+          <p id="stat-total" class="text-2xl sm:text-3xl font-black text-zinc-950 mt-0.5">0</p>
         </div>
-        <div class="bg-white rounded-2xl border border-emerald-200/90 p-4 sm:p-5 shadow-xs">
-          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Ingresados</p>
-          <p id="stat-ingresados" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">0</p>
+        <div class="bg-white rounded-2xl border border-emerald-200/90 p-3.5 sm:p-4 text-center shadow-xs">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Ingresados</p>
+          <p id="stat-ingresados" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-0.5">0</p>
         </div>
-        <div class="bg-white rounded-2xl border border-zinc-200/90 p-4 sm:p-5 shadow-xs">
-          <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">Pendientes</p>
-          <p id="stat-pendientes" class="text-2xl sm:text-3xl font-black text-amber-600 mt-1">0</p>
+        <div class="bg-white rounded-2xl border border-zinc-200/90 p-3.5 sm:p-4 text-center shadow-xs">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Pendientes</p>
+          <p id="stat-pendientes" class="text-2xl sm:text-3xl font-black text-amber-600 mt-0.5">0</p>
         </div>
       </section>
 
-      <!-- Carga Masiva (Excel/CSV) y Carga Individual -->
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- Carga Excel / CSV -->
-        <div id="section-import" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs">
-          <div class="flex items-center justify-between mb-2.5">
-            <h2 class="text-base font-bold text-zinc-900">Importar desde Excel / CSV</h2>
-            <span class="text-[11px] font-semibold bg-zinc-100 text-zinc-600 px-2.5 py-1 rounded-full">.xlsx · .xls · .csv</span>
+      <!-- Botón directo: Escanear Entrada -->
+      <a
+        href="scanner.html"
+        class="group flex items-center justify-between bg-zinc-950 hover:bg-zinc-900 active:scale-[0.99] text-white rounded-2xl px-5 py-4 shadow-sm transition"
+      >
+        <div class="flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
           </div>
-          <p class="text-xs text-zinc-500 mb-4 leading-relaxed">
-            Columnas requeridas: <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">NOMBRE</code>,
-            <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">APELLIDO</code> y
-            <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">DNI</code>. Los DNIs duplicados se omiten automáticamente.
-          </p>
-          <div class="flex flex-col sm:flex-row gap-3">
-            <input
-              id="file-input"
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              class="block w-full text-sm text-zinc-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-zinc-900 file:text-white hover:file:bg-zinc-800 cursor-pointer border border-zinc-200 rounded-xl p-1.5"
-            />
-            <button
-              id="btn-import"
-              type="button"
-              class="shrink-0 bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
-            >
-              Importar
-            </button>
+          <div>
+            <p class="text-base font-bold leading-tight">Escanear Entrada</p>
+            <p class="text-xs text-zinc-400 mt-0.5">Abrir lector QR de puerta</p>
           </div>
-          <div id="import-feedback" class="mt-3 text-sm hidden rounded-xl px-3.5 py-2.5"></div>
         </div>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+      </a>
 
-        <!-- Carga Individual -->
-        <div id="section-manual" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs">
-          <h2 class="text-base font-bold text-zinc-900 mb-3.5">Agregar Invitado Individual</h2>
-          <form id="manual-form" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                id="input-nombre"
-                type="text"
-                placeholder="Nombre"
-                required
-                class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
-              />
-              <input
-                id="input-apellido"
-                type="text"
-                placeholder="Apellido"
-                required
-                class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
-              />
-              <input
-                id="input-dni"
-                type="text"
-                inputmode="numeric"
-                placeholder="DNI"
-                required
-                class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
-              />
+      <!-- Secciones Desplegables -->
+      <div class="space-y-3">
+
+        <!-- Desplegable 1: Agregar Invitado -->
+        <section id="section-manual" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden">
+          <button
+            type="button"
+            data-accordion-trigger="manual"
+            aria-expanded="false"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-zinc-50/80 transition cursor-pointer"
+          >
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-zinc-900 leading-tight">Agregar Invitado</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Carga manual individual</p>
+              </div>
             </div>
-            <div class="flex items-center justify-between gap-3 pt-1">
-              <div id="manual-feedback" class="text-sm hidden flex-1 rounded-xl px-3 py-2"></div>
+            <svg data-accordion-chevron="manual" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-zinc-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div data-accordion-panel="manual" class="hidden border-t border-zinc-100 px-5 py-4">
+            <form id="manual-form" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  id="input-nombre"
+                  type="text"
+                  placeholder="Nombre"
+                  required
+                  class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                />
+                <input
+                  id="input-apellido"
+                  type="text"
+                  placeholder="Apellido"
+                  required
+                  class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                />
+                <input
+                  id="input-dni"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="DNI"
+                  required
+                  class="w-full border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                />
+              </div>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div id="manual-feedback" class="text-sm hidden flex-1 rounded-xl px-3 py-2"></div>
+                <button
+                  id="btn-add-manual"
+                  type="submit"
+                  class="w-full sm:w-auto sm:ml-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
+                >
+                  Agregar
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Desplegable 2: Importar desde Excel / CSV -->
+        <section id="section-import" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden">
+          <button
+            type="button"
+            data-accordion-trigger="import"
+            aria-expanded="false"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-zinc-50/80 transition cursor-pointer"
+          >
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-zinc-900 leading-tight">Importar desde Excel / CSV</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Carga masiva (.xlsx, .xls, .csv)</p>
+              </div>
+            </div>
+            <svg data-accordion-chevron="import" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-zinc-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div data-accordion-panel="import" class="hidden border-t border-zinc-100 px-5 py-4">
+            <p class="text-xs text-zinc-500 mb-3.5 leading-relaxed">
+              Columnas requeridas: <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">NOMBRE</code>,
+              <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">APELLIDO</code> y
+              <code class="bg-zinc-100 px-1.5 py-0.5 rounded font-semibold text-zinc-800">DNI</code>. Los DNIs duplicados se omiten automáticamente.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input
+                id="file-input"
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                class="block w-full text-sm text-zinc-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-zinc-900 file:text-white hover:file:bg-zinc-800 cursor-pointer border border-zinc-200 rounded-xl p-1.5"
+              />
               <button
-                id="btn-add-manual"
-                type="submit"
-                class="ml-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
+                id="btn-import"
+                type="button"
+                class="shrink-0 bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
               >
-                Agregar
+                Importar
               </button>
             </div>
-          </form>
-        </div>
-      </section>
-
-      <!-- Lista de Invitados -->
-      <section id="section-lista" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden">
-        <div class="p-4 sm:p-5 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 class="text-base font-bold text-zinc-900">Lista de Invitados</h2>
-          <div class="relative w-full sm:w-80">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              id="search-input"
-              type="search"
-              placeholder="Buscar por nombre, apellido o DNI..."
-              class="w-full pl-10 pr-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
-            />
+            <div id="import-feedback" class="mt-3 text-sm hidden rounded-xl px-3.5 py-2.5"></div>
           </div>
-        </div>
+        </section>
 
-        <!-- Tabla Desktop -->
-        <div class="hidden md:block overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                <th class="py-3 px-5 font-semibold">Invitado</th>
-                <th class="py-3 px-5 font-semibold">DNI</th>
-                <th class="py-3 px-5 font-semibold">Estado</th>
-                <th class="py-3 px-5 font-semibold text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="guests-table-body" class="divide-y divide-slate-100 text-sm">
-              <tr>
-                <td colspan="4" class="py-10 text-center text-slate-400">Cargando invitados...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <!-- Desplegable 3: Lista de Invitados -->
+        <section id="section-lista" class="scroll-mt-20 bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden">
+          <button
+            type="button"
+            data-accordion-trigger="lista"
+            aria-expanded="false"
+            class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-zinc-50/80 transition cursor-pointer"
+          >
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-bold text-zinc-900 leading-tight">Lista de Invitados</h2>
+                  <span id="badge-lista-count" class="text-xs font-bold bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-full">0</span>
+                </div>
+                <p class="text-xs text-zinc-500 mt-0.5">Buscar, ver QR o eliminar</p>
+              </div>
+            </div>
+            <svg data-accordion-chevron="lista" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-zinc-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
 
-        <!-- Tarjetas Mobile -->
-        <div id="guests-cards-container" class="md:hidden divide-y divide-slate-100">
-          <div class="py-10 text-center text-slate-400 text-sm">Cargando invitados...</div>
-        </div>
-      </section>
+          <div data-accordion-panel="lista" class="hidden border-t border-zinc-100">
+            <div class="p-4 border-b border-zinc-100">
+              <div class="relative w-full">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  id="search-input"
+                  type="search"
+                  placeholder="Buscar por nombre, apellido o DNI..."
+                  class="w-full pl-10 pr-4 py-2.5 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                />
+              </div>
+            </div>
+
+            <!-- Tabla Desktop -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-zinc-50 text-zinc-500 text-xs uppercase tracking-wider border-b border-zinc-200">
+                    <th class="py-3 px-5 font-semibold">Invitado</th>
+                    <th class="py-3 px-5 font-semibold">DNI</th>
+                    <th class="py-3 px-5 font-semibold">Estado</th>
+                    <th class="py-3 px-5 font-semibold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="guests-table-body" class="divide-y divide-zinc-100 text-sm">
+                  <tr>
+                    <td colspan="4" class="py-10 text-center text-zinc-400">Cargando invitados...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tarjetas Mobile -->
+            <div id="guests-cards-container" class="md:hidden divide-y divide-zinc-100">
+              <div class="py-10 text-center text-zinc-400 text-sm">Cargando invitados...</div>
+            </div>
+          </div>
+        </section>
+
+      </div>
     </main>
   </div>
 

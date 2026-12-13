@@ -42,6 +42,9 @@ const menuLinks = document.querySelectorAll("[data-menu-link]");
 const statTotal = document.getElementById("stat-total");
 const statIngresados = document.getElementById("stat-ingresados");
 const statPendientes = document.getElementById("stat-pendientes");
+const badgeListaCount = document.getElementById("badge-lista-count");
+
+const accordionTriggers = document.querySelectorAll("[data-accordion-trigger]");
 
 const fileInput = document.getElementById("file-input");
 const btnImport = document.getElementById("btn-import");
@@ -184,7 +187,55 @@ function closeMenu() {
 btnMenuOpen.addEventListener("click", openMenu);
 btnMenuClose.addEventListener("click", closeMenu);
 menuBackdrop.addEventListener("click", closeMenu);
-menuLinks.forEach((link) => link.addEventListener("click", closeMenu));
+menuLinks.forEach((link) => {
+  link.addEventListener("click", () => {
+    closeMenu();
+    const targetKey = link.dataset.openAccordion;
+    if (targetKey) {
+      openAccordion(targetKey, true);
+    }
+  });
+});
+
+// ==========================================
+// SECCIONES DESPLEGABLES (ACORDEÓN)
+// ==========================================
+function setAccordionState(key, isOpen) {
+  const trigger = document.querySelector(`[data-accordion-trigger="${key}"]`);
+  const panel = document.querySelector(`[data-accordion-panel="${key}"]`);
+  const chevron = document.querySelector(`[data-accordion-chevron="${key}"]`);
+  if (!trigger || !panel) return;
+
+  trigger.setAttribute("aria-expanded", String(isOpen));
+  panel.classList.toggle("hidden", !isOpen);
+  if (chevron) {
+    chevron.classList.toggle("rotate-180", isOpen);
+  }
+}
+
+function openAccordion(key, forceOpen = false) {
+  const panel = document.querySelector(`[data-accordion-panel="${key}"]`);
+  if (!panel) return;
+
+  const isCurrentlyOpen = !panel.classList.contains("hidden");
+  const shouldOpen = forceOpen ? true : !isCurrentlyOpen;
+
+  // Cerrar las demás secciones para mantener la pantalla limpia
+  accordionTriggers.forEach((btn) => {
+    const otherKey = btn.dataset.accordionTrigger;
+    if (otherKey !== key) {
+      setAccordionState(otherKey, false);
+    }
+  });
+
+  setAccordionState(key, shouldOpen);
+}
+
+accordionTriggers.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    openAccordion(btn.dataset.accordionTrigger);
+  });
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !menuDrawer.classList.contains("hidden")) {
     closeMenu();
@@ -240,6 +291,7 @@ function updateCounters() {
   statTotal.textContent = total;
   statIngresados.textContent = ingresados;
   statPendientes.textContent = pendientes;
+  if (badgeListaCount) badgeListaCount.textContent = total;
 }
 
 // ==========================================
