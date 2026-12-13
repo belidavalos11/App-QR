@@ -203,9 +203,9 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
     const email = String(user.email ?? "").trim().toLowerCase();
     const userRef = doc(db, USERS_COLLECTION, user.uid);
 
-    // Si es Super Admin inicial, asegurar su documento y dar acceso inmediato
+    // Si es Super Admin inicial, asegurar su documento y escuchar cambios (ej. apodo) en tiempo real
     if (isBootstrapSuperAdmin(email)) {
-      const superProfile = {
+      const baseProfile = {
         uid: user.uid,
         email,
         nombre: user.displayName || email,
@@ -214,18 +214,27 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
         estado: "aprobado"
       };
 
-      // Persistir en Firestore sin bloquear el ingreso si hubiera demora de red
       setDoc(
         userRef,
         {
-          ...superProfile,
+          ...baseProfile,
           actualizadoEn: serverTimestamp()
         },
         { merge: true }
       ).catch((err) => console.error("Error sincronizando perfil Super Admin:", err));
 
       hideGate();
-      onAuthorized({ user, profile: superProfile, isSuperAdmin: true });
+      onAuthorized({ user, profile: baseProfile, isSuperAdmin: true });
+
+      unsubscribeUserDoc = onSnapshot(
+        userRef,
+        (snap) => {
+          if (!snap.exists()) return;
+          const liveProfile = { ...baseProfile, ...snap.data(), rol: "superadmin", estado: "aprobado" };
+          onAuthorized({ user, profile: liveProfile, isSuperAdmin: true });
+        },
+        (err) => console.warn("No se pudo escuchar perfil Super Admin:", err)
+      );
       return;
     }
 
@@ -238,10 +247,13 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
         if (!snap.exists()) {
           // Verificar si existe una invitación pre-aprobada para este email
           let invitedRole = null;
+          let invitedApodo = "";
           try {
             const invSnap = await getDoc(doc(db, INVITATIONS_COLLECTION, email));
             if (invSnap.exists()) {
-              invitedRole = invSnap.data().rol === "superadmin" ? "superadmin" : "admin";
+              const invData = invSnap.data();
+              invitedRole = invData.rol === "superadmin" ? "superadmin" : "admin";
+              invitedApodo = String(invData.apodo ?? "").trim();
             }
           } catch (invErr) {
             console.warn("No se pudo verificar invitación:", invErr);
@@ -252,6 +264,7 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
               uid: user.uid,
               email,
               nombre: user.displayName || email,
+              apodo: invitedApodo,
               foto: user.photoURL || null,
               rol: invitedRole || "admin",
               estado: invitedRole ? "aprobado" : "pendiente",

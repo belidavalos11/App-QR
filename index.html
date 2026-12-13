@@ -14,12 +14,15 @@
 
   <!-- Contenido Principal (oculto hasta validar sesión con Google) -->
   <div id="admin-app" class="hidden">
-    <!-- Header minimalista con nombre del evento y menú hamburguesa -->
+    <!-- Header minimalista con nombre del evento, saludo y menú hamburguesa -->
     <header class="bg-zinc-950 text-white sticky top-0 z-30 shadow-md">
-      <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <h1 class="text-xl sm:text-2xl font-black tracking-[0.25em] uppercase select-none">
-          CHAPTER
-        </h1>
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-xl sm:text-2xl font-black tracking-[0.25em] uppercase leading-none select-none">
+            CHAPTER
+          </h1>
+          <p id="header-greeting" class="text-xs font-medium text-emerald-400 mt-1 truncate hidden"></p>
+        </div>
         <button
           id="btn-menu-open"
           type="button"
@@ -432,17 +435,23 @@
                   Ingresá su Gmail para autorizarlo de antemano y mandarle la invitación para unirse a la app.
                 </p>
               </div>
-              <form id="invite-user-form" class="flex flex-col sm:flex-row gap-2.5">
+              <form id="invite-user-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <input
                   id="invite-email-input"
                   type="email"
                   required
                   placeholder="correo@gmail.com"
-                  class="flex-1 bg-white border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                  class="sm:col-span-5 bg-white border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
+                />
+                <input
+                  id="invite-apodo-input"
+                  type="text"
+                  placeholder="Apodo (opcional)"
+                  class="sm:col-span-3 bg-white border border-zinc-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900"
                 />
                 <select
                   id="invite-role-select"
-                  class="bg-white border border-zinc-300 rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                  class="sm:col-span-2 bg-white border border-zinc-300 rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900"
                 >
                   <option value="admin">Admin</option>
                   <option value="superadmin">Super Admin</option>
@@ -450,7 +459,7 @@
                 <button
                   id="btn-send-invite"
                   type="submit"
-                  class="shrink-0 bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer"
+                  class="sm:col-span-2 bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer"
                 >
                   Invitar
                 </button>

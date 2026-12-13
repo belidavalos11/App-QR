@@ -37,6 +37,7 @@ let currentIsSuperAdmin = false;
 // ==========================================
 const adminApp = document.getElementById("admin-app");
 const btnLogout = document.getElementById("btn-logout");
+const headerGreeting = document.getElementById("header-greeting");
 
 const userAvatar = document.getElementById("user-avatar");
 const userName = document.getElementById("user-name");
@@ -81,6 +82,7 @@ const usersListContainer = document.getElementById("users-list-container");
 
 const inviteUserForm = document.getElementById("invite-user-form");
 const inviteEmailInput = document.getElementById("invite-email-input");
+const inviteApodoInput = document.getElementById("invite-apodo-input");
 const inviteRoleSelect = document.getElementById("invite-role-select");
 const btnSendInvite = document.getElementById("btn-send-invite");
 const inviteFeedback = document.getElementById("invite-feedback");
@@ -271,8 +273,18 @@ initAuthGuard({
     currentUser = user;
     currentIsSuperAdmin = isSuperAdmin;
 
-    userName.textContent = profile.nombre || user.displayName || "Usuario";
+    userName.textContent = profile.apodo || profile.nombre || user.displayName || "Usuario";
     userEmail.textContent = user.email || "";
+
+    const displayApodo =
+      String(profile.apodo ?? "").trim() ||
+      String(profile.nombre || user.displayName || "").trim().split(/\s+/)[0];
+    if (displayApodo) {
+      headerGreeting.textContent = `¡Hola ${displayApodo}!`;
+      headerGreeting.classList.remove("hidden");
+    } else {
+      headerGreeting.classList.add("hidden");
+    }
     if (user.photoURL) {
       userAvatar.src = user.photoURL;
       userAvatar.classList.remove("hidden");
@@ -830,10 +842,23 @@ function renderUsers() {
     .map((u) => {
       const uid = escapeHtml(u.uid || u.id);
       const nombre = escapeHtml(u.nombre || u.email || "Usuario");
+      const apodo = escapeHtml(u.apodo || "");
       const email = escapeHtml(u.email || "");
       const isSelf = currentUser && (u.uid === currentUser.uid || u.id === currentUser.uid);
       const isBootstrap = isBootstrapSuperAdmin(u.email);
       const isProtected = isSelf || isBootstrap;
+
+      const apodoBtn = `
+        <button
+          type="button"
+          data-user-action="edit-apodo"
+          data-uid="${uid}"
+          data-current-apodo="${apodo}"
+          class="bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+        >
+          ${apodo ? "Editar apodo" : "Agregar apodo"}
+        </button>
+      `;
 
       let statusBadge = "";
       if (u.estado === "pendiente") {
@@ -848,10 +873,16 @@ function renderUsers() {
 
       let actionsHtml = "";
       if (isProtected) {
-        actionsHtml = `<span class="text-xs text-zinc-400 italic">${isSelf ? "Tu cuenta" : "Super Admin principal"}</span>`;
+        actionsHtml = `
+          <div class="flex flex-wrap items-center gap-2">
+            ${apodoBtn}
+            <span class="text-xs text-zinc-400 italic">${isSelf ? "Tu cuenta" : "Super Admin principal"}</span>
+          </div>
+        `;
       } else if (u.estado === "pendiente") {
         actionsHtml = `
           <div class="flex flex-wrap gap-2">
+            ${apodoBtn}
             <button
               type="button"
               data-user-action="approve-admin"
@@ -883,6 +914,7 @@ function renderUsers() {
         const nextRoleLabel = u.rol === "superadmin" ? "Pasar a Admin" : "Hacer Super Admin";
         actionsHtml = `
           <div class="flex flex-wrap gap-2">
+            ${apodoBtn}
             <button
               type="button"
               data-user-action="${nextRoleAction}"
@@ -903,16 +935,23 @@ function renderUsers() {
         `;
       } else {
         actionsHtml = `
-          <button
-            type="button"
-            data-user-action="approve-admin"
-            data-uid="${uid}"
-            class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-          >
-            Aprobar acceso
-          </button>
+          <div class="flex flex-wrap gap-2">
+            ${apodoBtn}
+            <button
+              type="button"
+              data-user-action="approve-admin"
+              data-uid="${uid}"
+              class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Aprobar acceso
+            </button>
+          </div>
         `;
       }
+
+      const apodoTag = apodo
+        ? `<span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Apodo: ${apodo}</span>`
+        : "";
 
       return `
         <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -920,6 +959,7 @@ function renderUsers() {
             <div class="flex items-center gap-2 flex-wrap">
               <p class="font-semibold text-sm text-zinc-900 truncate">${nombre}</p>
               ${statusBadge}
+              ${apodoTag}
             </div>
             <p class="text-xs text-zinc-500 truncate mt-0.5">${email}</p>
           </div>
@@ -938,6 +978,25 @@ usersListContainer.addEventListener("click", async (e) => {
   const action = btn.dataset.userAction;
   const uid = btn.dataset.uid;
   if (!uid) return;
+
+  if (action === "edit-apodo") {
+    const currentApodo = btn.dataset.currentApodo || "";
+    const nuevoApodo = window.prompt("Ingresá el apodo para este usuario (dejá vacío para quitarlo):", currentApodo);
+    if (nuevoApodo === null) return;
+    btn.disabled = true;
+    try {
+      await updateDoc(doc(db, USERS_COLLECTION, uid), {
+        apodo: nuevoApodo.trim(),
+        actualizadoEn: serverTimestamp()
+      });
+    } catch (err) {
+      console.error("Error guardando apodo:", err);
+      alert("No se pudo guardar el apodo.");
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
 
   btn.disabled = true;
   const userRef = doc(db, USERS_COLLECTION, uid);
@@ -1010,6 +1069,7 @@ function renderInvitations() {
   invitationsListContainer.innerHTML = pendingInvites
     .map((inv) => {
       const email = escapeHtml(inv.email || inv.id);
+      const apodo = escapeHtml(inv.apodo || "");
       const rol = inv.rol === "superadmin" ? "superadmin" : "admin";
       const rolLabel = rol === "superadmin" ? "Super Admin" : "Admin";
       const msg = buildInviteMessage(inv.email || inv.id, rol);
@@ -1020,7 +1080,9 @@ function renderInvitations() {
         <div class="bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div class="min-w-0">
             <p class="text-xs font-semibold text-zinc-900 truncate">${email}</p>
-            <p class="text-[11px] text-zinc-500">Rol asignado: <span class="font-semibold text-zinc-700">${rolLabel}</span></p>
+            <p class="text-[11px] text-zinc-500">
+              Rol: <span class="font-semibold text-zinc-700">${rolLabel}</span>${apodo ? ` · Apodo: <span class="font-semibold text-emerald-700">${apodo}</span>` : ""}
+            </p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             <a
@@ -1064,6 +1126,7 @@ inviteUserForm.addEventListener("submit", async (e) => {
   if (!currentIsSuperAdmin) return;
 
   const email = inviteEmailInput.value.trim().toLowerCase();
+  const apodo = inviteApodoInput.value.trim();
   const rol = inviteRoleSelect.value === "superadmin" ? "superadmin" : "admin";
   if (!email) return;
 
@@ -1071,14 +1134,16 @@ inviteUserForm.addEventListener("submit", async (e) => {
   btnSendInvite.textContent = "Guardando...";
 
   try {
-    // Si el usuario ya existe en la colección usuarios, aprobarlo y actualizar su rol directamente
+    // Si el usuario ya existe en la colección usuarios, aprobarlo y actualizar su rol/apodo directamente
     const existingUser = usuarios.find((u) => String(u.email ?? "").toLowerCase() === email);
     if (existingUser) {
-      await updateDoc(doc(db, USERS_COLLECTION, existingUser.uid || existingUser.id), {
+      const updatePayload = {
         estado: "aprobado",
         rol,
         actualizadoEn: serverTimestamp()
-      });
+      };
+      if (apodo) updatePayload.apodo = apodo;
+      await updateDoc(doc(db, USERS_COLLECTION, existingUser.uid || existingUser.id), updatePayload);
       inviteFeedback.className = "text-xs rounded-xl px-3.5 py-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200";
       inviteFeedback.textContent = `${email} ya estaba registrado y fue aprobado como ${rol === "superadmin" ? "Super Admin" : "Admin"}.`;
       inviteUserForm.reset();
@@ -1087,6 +1152,7 @@ inviteUserForm.addEventListener("submit", async (e) => {
 
     await setDoc(doc(db, INVITATIONS_COLLECTION, email), {
       email,
+      apodo,
       rol,
       invitadoPor: currentUser?.email || "",
       creadoEn: serverTimestamp()
