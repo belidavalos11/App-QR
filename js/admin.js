@@ -899,117 +899,31 @@ function renderUsers() {
       const apodo = escapeHtml(u.apodo || "");
       const email = escapeHtml(u.email || "");
       const isSelf = currentUser && (u.uid === currentUser.uid || u.id === currentUser.uid);
-      const isBootstrap = isBootstrapSuperAdmin(u.email);
-      const isProtected = isSelf || isBootstrap;
-
-      const apodoBtn = `
-        <button
-          type="button"
-          data-user-action="edit-apodo"
-          data-uid="${uid}"
-          data-current-apodo="${apodo}"
-          class="bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-        >
-          ${apodo ? "Editar apodo" : "Agregar apodo"}
-        </button>
-      `;
 
       let statusBadge = "";
       if (u.estado === "pendiente") {
-        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Pendiente</span>`;
+        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">Pendiente</span>`;
       } else if (u.estado === "aprobado") {
         const rolLabel = u.rol === "superadmin" ? "Super Admin" : "Admin";
-        const rolColor = u.rol === "superadmin" ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-700";
+        const rolColor = u.rol === "superadmin"
+          ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300";
         statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${rolColor}">${rolLabel}</span>`;
       } else {
-        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">Rechazado</span>`;
-      }
-
-      let actionsHtml = "";
-      if (isProtected) {
-        actionsHtml = `
-          <div class="flex flex-wrap items-center gap-2">
-            ${apodoBtn}
-            <span class="text-xs text-zinc-400 italic">${isSelf ? "Tu cuenta" : "Super Admin principal"}</span>
-          </div>
-        `;
-      } else if (u.estado === "pendiente") {
-        actionsHtml = `
-          <div class="flex flex-wrap gap-2">
-            ${apodoBtn}
-            <button
-              type="button"
-              data-user-action="approve-admin"
-              data-uid="${uid}"
-              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Aprobar (Admin)
-            </button>
-            <button
-              type="button"
-              data-user-action="approve-superadmin"
-              data-uid="${uid}"
-              class="bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Aprobar (Super Admin)
-            </button>
-            <button
-              type="button"
-              data-user-action="reject"
-              data-uid="${uid}"
-              class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Rechazar
-            </button>
-          </div>
-        `;
-      } else if (u.estado === "aprobado") {
-        const nextRoleAction = u.rol === "superadmin" ? "set-admin" : "set-superadmin";
-        const nextRoleLabel = u.rol === "superadmin" ? "Pasar a Admin" : "Hacer Super Admin";
-        actionsHtml = `
-          <div class="flex flex-wrap gap-2">
-            ${apodoBtn}
-            <button
-              type="button"
-              data-user-action="${nextRoleAction}"
-              data-uid="${uid}"
-              class="bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              ${nextRoleLabel}
-            </button>
-            <button
-              type="button"
-              data-user-action="reject"
-              data-uid="${uid}"
-              class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Revocar acceso
-            </button>
-          </div>
-        `;
-      } else {
-        actionsHtml = `
-          <div class="flex flex-wrap gap-2">
-            ${apodoBtn}
-            <button
-              type="button"
-              data-user-action="approve-admin"
-              data-uid="${uid}"
-              class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Aprobar acceso
-            </button>
-          </div>
-        `;
+        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300">Rechazado</span>`;
       }
 
       const apodoTag = apodo
         ? `<span class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">Apodo: ${apodo}</span>`
         : "";
 
+      const selfTag = isSelf
+        ? `<span class="text-[11px] text-zinc-400 italic hidden sm:inline">Tu cuenta</span>`
+        : "";
+
       return `
-        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="min-w-0">
+        <div class="p-4 flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
               <p class="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">${nombre}</p>
               ${statusBadge}
@@ -1017,27 +931,139 @@ function renderUsers() {
             </div>
             <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">${email}</p>
           </div>
-          <div class="shrink-0">${actionsHtml}</div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${selfTag}
+            <button
+              type="button"
+              data-user-menu-btn
+              data-uid="${uid}"
+              aria-label="Opciones de usuario"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M10 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+              </svg>
+            </button>
+          </div>
         </div>
       `;
     })
     .join("");
 }
 
-usersListContainer.addEventListener("click", async (e) => {
+// Menú desplegable flotante de 3 puntitos por usuario
+let activeUserMenuTarget = null;
+const userMenuEl = document.createElement("div");
+userMenuEl.id = "user-row-menu";
+userMenuEl.className = "fixed z-50 hidden w-52 bg-white dark:bg-zinc-900 rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-700 py-1.5";
+document.body.appendChild(userMenuEl);
+
+function closeUserMenu() {
+  userMenuEl.classList.add("hidden");
+  activeUserMenuTarget = null;
+}
+
+function buildUserMenuHtml(u) {
+  const isSelf = currentUser && (u.uid === currentUser.uid || u.id === currentUser.uid);
+  const isBootstrap = isBootstrapSuperAdmin(u.email);
+  const isProtected = isSelf || isBootstrap;
+
+  const items = [];
+  const itemCls = "w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer";
+  const dangerCls = "w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition cursor-pointer";
+  const successCls = "w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer";
+
+  items.push(`<button type="button" data-user-action="edit-apodo" class="${itemCls}">${u.apodo ? "Editar apodo" : "Agregar apodo"}</button>`);
+
+  if (!isProtected) {
+    if (u.estado === "pendiente") {
+      items.push(`<button type="button" data-user-action="approve-admin" class="${successCls}">Aprobar (Admin)</button>`);
+      items.push(`<button type="button" data-user-action="approve-superadmin" class="${successCls}">Aprobar (Super Admin)</button>`);
+      items.push(`<button type="button" data-user-action="reject" class="${itemCls}">Rechazar acceso</button>`);
+    } else if (u.estado === "aprobado") {
+      const nextRoleAction = u.rol === "superadmin" ? "set-admin" : "set-superadmin";
+      const nextRoleLabel = u.rol === "superadmin" ? "Pasar a Admin" : "Hacer Super Admin";
+      items.push(`<button type="button" data-user-action="${nextRoleAction}" class="${itemCls}">${nextRoleLabel}</button>`);
+      items.push(`<button type="button" data-user-action="reject" class="${itemCls}">Revocar acceso</button>`);
+    } else {
+      items.push(`<button type="button" data-user-action="approve-admin" class="${successCls}">Aprobar (Admin)</button>`);
+      items.push(`<button type="button" data-user-action="approve-superadmin" class="${successCls}">Aprobar (Super Admin)</button>`);
+    }
+
+    items.push(`<div class="my-1 border-t border-zinc-100 dark:border-zinc-800"></div>`);
+    items.push(`<button type="button" data-user-action="delete-user" class="${dangerCls}">Eliminar usuario</button>`);
+  }
+
+  return items.join("");
+}
+
+function openUserMenu(btn, userObj) {
+  const uid = userObj.uid || userObj.id;
+  const sameUser = activeUserMenuTarget && (activeUserMenuTarget.uid || activeUserMenuTarget.id) === uid;
+  if (!userMenuEl.classList.contains("hidden") && sameUser) {
+    closeUserMenu();
+    return;
+  }
+
+  activeUserMenuTarget = userObj;
+  userMenuEl.innerHTML = buildUserMenuHtml(userObj);
+  userMenuEl.classList.remove("hidden");
+
+  const rect = btn.getBoundingClientRect();
+  const menuW = userMenuEl.offsetWidth || 208;
+  const menuH = userMenuEl.offsetHeight || 160;
+
+  let left = rect.right - menuW;
+  if (left < 12) left = 12;
+
+  let top = rect.bottom + 6;
+  if (top + menuH > window.innerHeight - 12) {
+    top = rect.top - menuH - 6;
+  }
+
+  userMenuEl.style.left = `${left}px`;
+  userMenuEl.style.top = `${top}px`;
+}
+
+document.addEventListener("click", (e) => {
+  if (userMenuEl.classList.contains("hidden")) return;
+  if (e.target.closest("#user-row-menu") || e.target.closest("button[data-user-menu-btn]")) return;
+  closeUserMenu();
+});
+window.addEventListener("scroll", closeUserMenu, true);
+window.addEventListener("resize", closeUserMenu);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeUserMenu();
+});
+
+usersListContainer.addEventListener("click", (e) => {
   if (!currentIsSuperAdmin) return;
+  const btn = e.target.closest("button[data-user-menu-btn]");
+  if (!btn) return;
+
+  const uid = btn.dataset.uid;
+  const userObj = usuarios.find((u) => (u.uid || u.id) === uid);
+  if (!userObj) return;
+
+  e.stopPropagation();
+  closeRowMenu();
+  openUserMenu(btn, userObj);
+});
+
+userMenuEl.addEventListener("click", async (e) => {
+  if (!currentIsSuperAdmin || !activeUserMenuTarget) return;
   const btn = e.target.closest("button[data-user-action]");
   if (!btn) return;
 
   const action = btn.dataset.userAction;
-  const uid = btn.dataset.uid;
-  if (!uid) return;
+  const userObj = activeUserMenuTarget;
+  const uid = userObj.uid || userObj.id;
+  closeUserMenu();
 
   if (action === "edit-apodo") {
-    const currentApodo = btn.dataset.currentApodo || "";
+    const currentApodo = userObj.apodo || "";
     const nuevoApodo = window.prompt("Ingresá el apodo para este usuario (dejá vacío para quitarlo):", currentApodo);
     if (nuevoApodo === null) return;
-    btn.disabled = true;
     try {
       await updateDoc(doc(db, USERS_COLLECTION, uid), {
         apodo: nuevoApodo.trim(),
@@ -1046,13 +1072,31 @@ usersListContainer.addEventListener("click", async (e) => {
     } catch (err) {
       console.error("Error guardando apodo:", err);
       alert("No se pudo guardar el apodo.");
-    } finally {
-      btn.disabled = false;
     }
     return;
   }
 
-  btn.disabled = true;
+  if (action === "delete-user") {
+    const confirmed = window.confirm(
+      `¿Eliminar al usuario ${userObj.nombre || userObj.email} (${userObj.email})?\nPerderá el acceso inmediatamente.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, USERS_COLLECTION, uid));
+      const emailLower = String(userObj.email ?? "").trim().toLowerCase();
+      if (emailLower) {
+        batch.delete(doc(db, INVITATIONS_COLLECTION, emailLower));
+      }
+      await batch.commit();
+    } catch (err) {
+      console.error("Error eliminando usuario:", err);
+      alert("No se pudo eliminar el usuario. Revisá las reglas de Firestore.");
+    }
+    return;
+  }
+
   const userRef = doc(db, USERS_COLLECTION, uid);
 
   try {
@@ -1070,7 +1114,6 @@ usersListContainer.addEventListener("click", async (e) => {
   } catch (err) {
     console.error("Error actualizando usuario:", err);
     alert("No se pudo actualizar el usuario. Revisá las reglas de Firestore.");
-    btn.disabled = false;
   }
 });
 
