@@ -33,6 +33,12 @@ const pinError = document.getElementById("pin-error");
 const adminApp = document.getElementById("admin-app");
 const btnLock = document.getElementById("btn-lock");
 
+const btnMenuOpen = document.getElementById("btn-menu-open");
+const btnMenuClose = document.getElementById("btn-menu-close");
+const menuDrawer = document.getElementById("menu-drawer");
+const menuBackdrop = document.getElementById("menu-backdrop");
+const menuLinks = document.querySelectorAll("[data-menu-link]");
+
 const statTotal = document.getElementById("stat-total");
 const statIngresados = document.getElementById("stat-ingresados");
 const statPendientes = document.getElementById("stat-pendientes");
@@ -155,7 +161,35 @@ pinForm.addEventListener("submit", (e) => {
   }
 });
 
-btnLock.addEventListener("click", lockAdmin);
+btnLock.addEventListener("click", () => {
+  closeMenu();
+  lockAdmin();
+});
+
+// ==========================================
+// MENÚ HAMBURGUESA (DRAWER)
+// ==========================================
+function openMenu() {
+  menuDrawer.classList.remove("hidden");
+  btnMenuOpen.setAttribute("aria-expanded", "true");
+  document.body.classList.add("overflow-hidden");
+}
+
+function closeMenu() {
+  menuDrawer.classList.add("hidden");
+  btnMenuOpen.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("overflow-hidden");
+}
+
+btnMenuOpen.addEventListener("click", openMenu);
+btnMenuClose.addEventListener("click", closeMenu);
+menuBackdrop.addEventListener("click", closeMenu);
+menuLinks.forEach((link) => link.addEventListener("click", closeMenu));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menuDrawer.classList.contains("hidden")) {
+    closeMenu();
+  }
+});
 
 // Verificar sesión al cargar
 if (sessionStorage.getItem(SESSION_KEY) === "true") {
@@ -277,7 +311,7 @@ function renderGuests() {
               type="button"
               data-action="qr"
               data-token="${tokenEsc}"
-              class="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+              class="inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
               Ver / Descargar QR
             </button>
@@ -315,7 +349,7 @@ function renderGuests() {
               type="button"
               data-action="qr"
               data-token="${tokenEsc}"
-              class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
+              class="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
             >
               Ver / Descargar QR
             </button>
