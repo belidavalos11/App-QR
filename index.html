@@ -552,6 +552,56 @@
         </section>
 
       </div>
+
+      <!-- Zona de Cierre: Finalizar Fiesta (Solo Super Admin) -->
+      <section id="section-finish-party" data-superadmin-only class="hidden pt-4">
+        <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 p-5 shadow-xs space-y-3.5">
+          <div>
+            <h2 class="text-sm font-bold text-red-600 dark:text-red-400 uppercase tracking-wider">Cierre de Evento</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+              Al deslizar todo el recorrido se descargará el <strong>Excel completo</strong> (ingresados y pendientes con todos sus datos) y se vaciará la lista para iniciar una fiesta nueva.
+            </p>
+          </div>
+
+          <!-- Botón Deslizable (Slide to Finish) -->
+          <div
+            id="finish-slider-track"
+            class="relative h-14 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 overflow-hidden select-none touch-none"
+          >
+            <!-- Barra de progreso roja al deslizar -->
+            <div
+              id="finish-slider-fill"
+              class="absolute inset-y-0 left-0 bg-red-600/20 dark:bg-red-600/30 w-0 pointer-events-none"
+            ></div>
+
+            <!-- Texto centrado -->
+            <div
+              id="finish-slider-label"
+              class="absolute inset-0 flex items-center justify-center pl-10 pr-4 text-xs sm:text-sm font-bold uppercase tracking-wider text-red-700 dark:text-red-300 pointer-events-none"
+            >
+              Deslizá para Finalizar Fiesta →
+            </div>
+
+            <!-- Pulgar deslizable -->
+            <div
+              id="finish-slider-thumb"
+              role="slider"
+              tabindex="0"
+              aria-label="Deslizá hasta el final para finalizar la fiesta"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              class="absolute top-1.5 left-1.5 w-11 h-11 rounded-xl bg-red-600 hover:bg-red-500 text-white shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+              </svg>
+            </div>
+          </div>
+
+          <div id="finish-feedback" class="hidden text-xs rounded-xl px-3.5 py-2.5"></div>
+        </div>
+      </section>
     </main>
   </div>
 

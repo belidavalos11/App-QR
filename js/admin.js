@@ -114,6 +114,12 @@ const btnCloseQr = document.getElementById("btn-close-qr");
 const btnCloseQrFooter = document.getElementById("btn-close-qr-footer");
 const qrShareHint = document.getElementById("qr-share-hint");
 
+const finishSliderTrack = document.getElementById("finish-slider-track");
+const finishSliderFill = document.getElementById("finish-slider-fill");
+const finishSliderLabel = document.getElementById("finish-slider-label");
+const finishSliderThumb = document.getElementById("finish-slider-thumb");
+const finishFeedback = document.getElementById("finish-feedback");
+
 // ==========================================
 // UTILIDADES
 // ==========================================
@@ -1665,3 +1671,176 @@ btnCloseQrFooter.addEventListener("click", closeQrModal);
 qrModal.addEventListener("click", (e) => {
   if (e.target === qrModal) closeQrModal();
 });
+
+// ==========================================
+// FINALIZAR FIESTA (BOTÓN DESLIZABLE - SOLO SUPER ADMIN)
+// ==========================================
+let isFinishingParty = false;
+
+function formatDate(timestamp) {
+  if (!timestamp) return "";
+  const date = typeof timestamp.toDate === "function" ? timestamp.toDate() : new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  });
+}
+
+function exportFullPartyExcel() {
+  const total = invitados.length;
+  const ingresados = invitados.filter((g) => g.estado === "ingresado").length;
+  const pendientes = total - ingresados;
+
+  const rows = invitados.map((g) => ({
+    NOMBRE: g.nombre || "",
+    APELLIDO: g.apellido || "",
+    DNI: g.dni || "",
+    EMAIL: g.email || "",
+    ESTADO: g.estado === "ingresado" ? "Ingresó" : "Pendiente",
+    FECHA_INGRESO: g.fechaIngreso ? formatDate(g.fechaIngreso) : "",
+    HORA_INGRESO: g.fechaIngreso ? formatTime(g.fechaIngreso) : "",
+    TOKEN: g.token || g.id || ""
+  }));
+
+  const summaryRows = [
+    { METRICA: "Evento", VALOR: "CHAPTER" },
+    { METRICA: "Fecha de cierre", VALOR: new Date().toLocaleString("es-AR") },
+    { METRICA: "Total invitados", VALOR: total },
+    { METRICA: "Ingresados", VALOR: ingresados },
+    { METRICA: "Pendientes", VALOR: pendientes }
+  ];
+
+  const wb = window.XLSX.utils.book_new();
+  const wsInvitados = window.XLSX.utils.json_to_sheet(rows);
+  const wsResumen = window.XLSX.utils.json_to_sheet(summaryRows);
+  window.XLSX.utils.book_append_sheet(wb, wsInvitados, "Invitados");
+  window.XLSX.utils.book_append_sheet(wb, wsResumen, "Resumen");
+
+  const today = new Date().toISOString().slice(0, 10);
+  window.XLSX.writeFile(wb, `CHAPTER_Cierre_Fiesta_${today}.xlsx`);
+}
+
+async function executeFinishParty() {
+  if (!currentIsSuperAdmin || isFinishingParty) return;
+
+  const totalInv = invitados.length;
+  const totalSol = solicitudesEntradas.length;
+
+  const confirmed = window.confirm(
+    `¿Confirmás FINALIZAR LA FIESTA?\n\n` +
+    `• Se descargará el Excel completo con ${totalInv} invitados.\n` +
+    `• Se borrará toda la lista de invitados (${totalInv}) y solicitudes de entradas (${totalSol}) para empezar una fiesta nueva.\n\n` +
+    `Esta acción no se puede deshacer.`
+  );
+
+  if (!confirmed) {
+    resetFinishSlider();
+    return;
+  }
+
+  isFinishingParty = true;
+  finishSliderLabel.textContent = "Finalizando fiesta...";
+  showFeedback(finishFeedback, "Descargando Excel de respaldo y limpiando base de datos...", "info");
+
+  try {
+    // 1. Descargar Excel completo antes de borrar nada
+    exportFullPartyExcel();
+
+    // 2. Borrar todos los invitados y solicitudes de entradas en lotes de 450
+    const allDeletes = [
+      ...invitados.map((g) => doc(db, COLLECTION_NAME, g.token || g.id)),
+      ...solicitudesEntradas.map((r) => doc(db, TICKET_REQUESTS_COLLECTION, r.uid || r.id))
+    ];
+
+    const BATCH_SIZE = 450;
+    for (let i = 0; i < allDeletes.length; i += BATCH_SIZE) {
+      const chunk = allDeletes.slice(i, i + BATCH_SIZE);
+      const batch = writeBatch(db);
+      chunk.forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    showFeedback(
+      finishFeedback,
+      `¡Fiesta finalizada! Se descargó el Excel con ${totalInv} invitados y se vació la lista para la próxima fiesta.`,
+      "success"
+    );
+  } catch (err) {
+    console.error("Error al finalizar fiesta:", err);
+    showFeedback(
+      finishFeedback,
+      "Ocurrió un error al borrar algunos registros. Verificá tu conexión e intentá nuevamente.",
+      "error"
+    );
+  } finally {
+    isFinishingParty = false;
+    resetFinishSlider();
+  }
+}
+
+function getSliderMaxX() {
+  if (!finishSliderTrack || !finishSliderThumb) return 0;
+  // 6px de margen izquierdo + 6px de margen derecho = 12px
+  return Math.max(0, finishSliderTrack.clientWidth - finishSliderThumb.offsetWidth - 12);
+}
+
+function setSliderVisual(x, animate = false) {
+  const maxX = getSliderMaxX();
+  const clamped = Math.max(0, Math.min(x, maxX));
+  const progress = maxX > 0 ? clamped / maxX : 0;
+
+  finishSliderThumb.style.transition = animate ? "transform 220ms ease" : "none";
+  finishSliderFill.style.transition = animate ? "width 220ms ease" : "none";
+  finishSliderLabel.style.transition = animate ? "opacity 220ms ease" : "none";
+
+  finishSliderThumb.style.transform = `translateX(${clamped}px)`;
+  finishSliderFill.style.width = `${clamped + finishSliderThumb.offsetWidth + 6}px`;
+  finishSliderLabel.style.opacity = String(Math.max(0.15, 1 - progress * 1.1));
+  finishSliderThumb.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+}
+
+function resetFinishSlider() {
+  finishSliderLabel.textContent = "Deslizá para Finalizar Fiesta →";
+  setSliderVisual(0, true);
+}
+
+if (finishSliderThumb && finishSliderTrack) {
+  let dragging = false;
+  let startClientX = 0;
+  let currentX = 0;
+
+  finishSliderThumb.addEventListener("pointerdown", (e) => {
+    if (!currentIsSuperAdmin || isFinishingParty) return;
+    dragging = true;
+    startClientX = e.clientX - currentX;
+    finishSliderThumb.setPointerCapture(e.pointerId);
+  });
+
+  finishSliderThumb.addEventListener("pointermove", (e) => {
+    if (!dragging || isFinishingParty) return;
+    const maxX = getSliderMaxX();
+    currentX = Math.max(0, Math.min(e.clientX - startClientX, maxX));
+    setSliderVisual(currentX, false);
+  });
+
+  function handleSlideEnd() {
+    if (!dragging) return;
+    dragging = false;
+    const maxX = getSliderMaxX();
+    const progress = maxX > 0 ? currentX / maxX : 0;
+
+    if (progress >= 0.92) {
+      setSliderVisual(maxX, true);
+      currentX = 0;
+      executeFinishParty();
+    } else {
+      currentX = 0;
+      resetFinishSlider();
+    }
+  }
+
+  finishSliderThumb.addEventListener("pointerup", handleSlideEnd);
+  finishSliderThumb.addEventListener("pointercancel", handleSlideEnd);
+}
