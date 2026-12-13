@@ -391,14 +391,17 @@ function renderGuests() {
       const nombreCompleto = `${escapeHtml(g.nombre)} ${escapeHtml(g.apellido)}`;
       const dniEsc = escapeHtml(g.dni);
       const tokenEsc = escapeHtml(g.token || g.id);
-      const deleteBtn = currentIsSuperAdmin
+      const moreMenuBtn = currentIsSuperAdmin
         ? `<button
             type="button"
-            data-action="delete"
+            data-action="row-menu"
             data-token="${tokenEsc}"
-            class="inline-flex items-center bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+            aria-label="Más opciones"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer align-middle"
           >
-            Eliminar
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M10 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+            </svg>
           </button>`
         : "";
       return `
@@ -406,16 +409,16 @@ function renderGuests() {
           <td class="py-3.5 px-5 font-medium text-zinc-900">${nombreCompleto}</td>
           <td class="py-3.5 px-5 text-zinc-600 font-mono">${dniEsc}</td>
           <td class="py-3.5 px-5">${renderStatusBadge(g)}</td>
-          <td class="py-3.5 px-5 text-right space-x-2 whitespace-nowrap">
+          <td class="py-3.5 px-5 text-right space-x-1.5 whitespace-nowrap">
             <button
               type="button"
               data-action="qr"
               data-token="${tokenEsc}"
-              class="inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+              class="inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer align-middle"
             >
               Ver / Descargar QR
             </button>
-            ${deleteBtn}
+            ${moreMenuBtn}
           </td>
         </tr>
       `;
@@ -428,14 +431,17 @@ function renderGuests() {
       const nombreCompleto = `${escapeHtml(g.nombre)} ${escapeHtml(g.apellido)}`;
       const dniEsc = escapeHtml(g.dni);
       const tokenEsc = escapeHtml(g.token || g.id);
-      const deleteBtn = currentIsSuperAdmin
+      const moreMenuBtn = currentIsSuperAdmin
         ? `<button
             type="button"
-            data-action="delete"
+            data-action="row-menu"
             data-token="${tokenEsc}"
-            class="bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
+            aria-label="Más opciones"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition cursor-pointer shrink-0"
           >
-            Eliminar
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M10 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm0 5.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+            </svg>
           </button>`
         : "";
       return `
@@ -447,16 +453,16 @@ function renderGuests() {
             </div>
             <div>${renderStatusBadge(g)}</div>
           </div>
-          <div class="flex gap-2">
+          <div class="flex items-center gap-2">
             <button
               type="button"
               data-action="qr"
               data-token="${tokenEsc}"
-              class="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
+              class="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition cursor-pointer"
             >
               Ver / Descargar QR
             </button>
-            ${deleteBtn}
+            ${moreMenuBtn}
           </div>
         </div>
       `;
@@ -465,6 +471,76 @@ function renderGuests() {
 }
 
 searchInput.addEventListener("input", renderGuests);
+
+// Menú desplegable flotante de 3 puntitos por invitado
+let activeRowMenuGuest = null;
+const rowMenuEl = document.createElement("div");
+rowMenuEl.id = "guest-row-menu";
+rowMenuEl.className = "fixed z-50 hidden w-40 bg-white rounded-xl shadow-xl border border-zinc-200 py-1.5";
+rowMenuEl.innerHTML = `
+  <button
+    type="button"
+    data-row-menu-delete
+    class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+    </svg>
+    Eliminar invitado
+  </button>
+`;
+document.body.appendChild(rowMenuEl);
+
+function closeRowMenu() {
+  rowMenuEl.classList.add("hidden");
+  activeRowMenuGuest = null;
+}
+
+function openRowMenu(btn, guest) {
+  const sameGuest = activeRowMenuGuest && (activeRowMenuGuest.token || activeRowMenuGuest.id) === (guest.token || guest.id);
+  if (!rowMenuEl.classList.contains("hidden") && sameGuest) {
+    closeRowMenu();
+    return;
+  }
+
+  activeRowMenuGuest = guest;
+  rowMenuEl.classList.remove("hidden");
+
+  const rect = btn.getBoundingClientRect();
+  const menuW = rowMenuEl.offsetWidth || 160;
+  const menuH = rowMenuEl.offsetHeight || 48;
+
+  let left = rect.right - menuW;
+  if (left < 12) left = 12;
+
+  let top = rect.bottom + 6;
+  if (top + menuH > window.innerHeight - 12) {
+    top = rect.top - menuH - 6;
+  }
+
+  rowMenuEl.style.left = `${left}px`;
+  rowMenuEl.style.top = `${top}px`;
+}
+
+rowMenuEl.querySelector("[data-row-menu-delete]").addEventListener("click", () => {
+  const guestToDelete = activeRowMenuGuest;
+  closeRowMenu();
+  if (guestToDelete && currentIsSuperAdmin) {
+    deleteGuest(guestToDelete);
+  }
+});
+
+document.addEventListener("click", (e) => {
+  if (rowMenuEl.classList.contains("hidden")) return;
+  if (e.target.closest("#guest-row-menu") || e.target.closest('button[data-action="row-menu"]')) return;
+  closeRowMenu();
+});
+
+window.addEventListener("scroll", closeRowMenu, true);
+window.addEventListener("resize", closeRowMenu);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeRowMenu();
+});
 
 function handleListClick(e) {
   const btn = e.target.closest("button[data-action]");
@@ -476,9 +552,11 @@ function handleListClick(e) {
   if (!guest) return;
 
   if (action === "qr") {
+    closeRowMenu();
     openQrModal(guest);
-  } else if (action === "delete" && currentIsSuperAdmin) {
-    deleteGuest(guest);
+  } else if (action === "row-menu" && currentIsSuperAdmin) {
+    e.stopPropagation();
+    openRowMenu(btn, guest);
   }
 }
 
