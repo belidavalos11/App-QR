@@ -6,6 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc
@@ -16,6 +17,7 @@ import {
 // ==========================================
 export const SUPER_ADMIN_EMAILS = ["belidavalos.bd@gmail.com"];
 export const USERS_COLLECTION = "usuarios";
+export const INVITATIONS_COLLECTION = "invitaciones";
 
 export function isBootstrapSuperAdmin(email) {
   return SUPER_ADMIN_EMAILS.includes(String(email ?? "").trim().toLowerCase());
@@ -234,22 +236,32 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
       userRef,
       async (snap) => {
         if (!snap.exists()) {
-          // Crear solicitud de acceso pendiente automáticamente
+          // Verificar si existe una invitación pre-aprobada para este email
+          let invitedRole = null;
+          try {
+            const invSnap = await getDoc(doc(db, INVITATIONS_COLLECTION, email));
+            if (invSnap.exists()) {
+              invitedRole = invSnap.data().rol === "superadmin" ? "superadmin" : "admin";
+            }
+          } catch (invErr) {
+            console.warn("No se pudo verificar invitación:", invErr);
+          }
+
           try {
             await setDoc(userRef, {
               uid: user.uid,
               email,
               nombre: user.displayName || email,
               foto: user.photoURL || null,
-              rol: "admin",
-              estado: "pendiente",
+              rol: invitedRole || "admin",
+              estado: invitedRole ? "aprobado" : "pendiente",
               solicitadoEn: serverTimestamp()
             });
           } catch (err) {
-            console.error("Error creando solicitud de acceso:", err);
+            console.error("Error creando perfil de usuario:", err);
             onUnauthorized?.();
             showGateState("login", {
-              errorMsg: "No se pudo registrar tu solicitud. Revisá las reglas de Firestore."
+              errorMsg: "No se pudo registrar tu acceso. Revisá las reglas de Firestore."
             });
           }
           return;

@@ -1,5 +1,6 @@
 import { db } from "./firebase-config.js";
 import {
+  INVITATIONS_COLLECTION,
   USERS_COLLECTION,
   initAuthGuard,
   isBootstrapSuperAdmin,
@@ -23,8 +24,10 @@ const COLLECTION_NAME = "invitados";
 
 let invitados = [];
 let usuarios = [];
+let invitaciones = [];
 let unsubscribeGuests = null;
 let unsubscribeUsers = null;
+let unsubscribeInvitations = null;
 let currentQrGuest = null;
 let currentUser = null;
 let currentIsSuperAdmin = false;
@@ -75,6 +78,14 @@ const searchInput = document.getElementById("search-input");
 const guestsTableBody = document.getElementById("guests-table-body");
 const guestsCardsContainer = document.getElementById("guests-cards-container");
 const usersListContainer = document.getElementById("users-list-container");
+
+const inviteUserForm = document.getElementById("invite-user-form");
+const inviteEmailInput = document.getElementById("invite-email-input");
+const inviteRoleSelect = document.getElementById("invite-role-select");
+const btnSendInvite = document.getElementById("btn-send-invite");
+const inviteFeedback = document.getElementById("invite-feedback");
+const invitationsListWrapper = document.getElementById("invitations-list-wrapper");
+const invitationsListContainer = document.getElementById("invitations-list-container");
 
 const qrModal = document.getElementById("qr-modal");
 const qrModalSubtitle = document.getElementById("qr-modal-subtitle");
@@ -249,6 +260,10 @@ function stopRealtimeListeners() {
     unsubscribeUsers();
     unsubscribeUsers = null;
   }
+  if (unsubscribeInvitations) {
+    unsubscribeInvitations();
+    unsubscribeInvitations = null;
+  }
 }
 
 initAuthGuard({
@@ -271,9 +286,16 @@ initAuthGuard({
     startGuestsListener();
     if (isSuperAdmin) {
       startUsersListener();
-    } else if (unsubscribeUsers) {
-      unsubscribeUsers();
-      unsubscribeUsers = null;
+      startInvitationsListener();
+    } else {
+      if (unsubscribeUsers) {
+        unsubscribeUsers();
+        unsubscribeUsers = null;
+      }
+      if (unsubscribeInvitations) {
+        unsubscribeInvitations();
+        unsubscribeInvitations = null;
+      }
     }
 
     // Re-renderizar por si cambió el rol en vivo
@@ -775,6 +797,7 @@ function startUsersListener() {
       });
 
       renderUsers();
+      renderInvitations();
     },
     (err) => {
       console.error("Error al escuchar usuarios:", err);
@@ -935,6 +958,201 @@ usersListContainer.addEventListener("click", async (e) => {
     console.error("Error actualizando usuario:", err);
     alert("No se pudo actualizar el usuario. Revisá las reglas de Firestore.");
     btn.disabled = false;
+  }
+});
+
+// ==========================================
+// INVITACIONES POR EMAIL (SOLO SUPER ADMIN)
+// ==========================================
+function getAppInviteUrl() {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+function buildInviteMessage(email, rol) {
+  const rolLabel = rol === "superadmin" ? "Super Admin" : "Admin";
+  const url = getAppInviteUrl();
+  return `Hola! Te invité a unirte a la app de entradas de CHAPTER como ${rolLabel}.\n\nIngresá acá con tu cuenta de Google (${email}):\n${url}`;
+}
+
+function startInvitationsListener() {
+  if (unsubscribeInvitations) return;
+
+  const invRef = collection(db, INVITATIONS_COLLECTION);
+  unsubscribeInvitations = onSnapshot(
+    invRef,
+    (snapshot) => {
+      invitaciones = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      }));
+      renderInvitations();
+    },
+    (err) => {
+      console.error("Error al escuchar invitaciones:", err);
+    }
+  );
+}
+
+function renderInvitations() {
+  // Ocultar invitaciones cuyo email ya se registró en usuarios
+  const registeredEmails = new Set(usuarios.map((u) => String(u.email ?? "").toLowerCase()));
+  const pendingInvites = invitaciones.filter(
+    (inv) => !registeredEmails.has(String(inv.email || inv.id).toLowerCase())
+  );
+
+  if (pendingInvites.length === 0) {
+    invitationsListWrapper.classList.add("hidden");
+    invitationsListContainer.innerHTML = "";
+    return;
+  }
+
+  invitationsListWrapper.classList.remove("hidden");
+  invitationsListContainer.innerHTML = pendingInvites
+    .map((inv) => {
+      const email = escapeHtml(inv.email || inv.id);
+      const rol = inv.rol === "superadmin" ? "superadmin" : "admin";
+      const rolLabel = rol === "superadmin" ? "Super Admin" : "Admin";
+      const msg = buildInviteMessage(inv.email || inv.id, rol);
+      const mailtoHref = `mailto:${encodeURIComponent(inv.email || inv.id)}?subject=${encodeURIComponent("Invitación a CHAPTER — Entradas QR")}&body=${encodeURIComponent(msg)}`;
+      const waHref = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+
+      return `
+        <div class="bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-zinc-900 truncate">${email}</p>
+            <p class="text-[11px] text-zinc-500">Rol asignado: <span class="font-semibold text-zinc-700">${rolLabel}</span></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <a
+              href="${mailtoHref}"
+              class="text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 px-2.5 py-1 rounded-lg transition"
+            >
+              Email
+            </a>
+            <a
+              href="${waHref}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg transition"
+            >
+              WhatsApp
+            </a>
+            <button
+              type="button"
+              data-invite-copy="${email}"
+              data-invite-rol="${rol}"
+              class="text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 px-2.5 py-1 rounded-lg transition cursor-pointer"
+            >
+              Copiar
+            </button>
+            <button
+              type="button"
+              data-invite-delete="${email}"
+              class="text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 rounded-lg transition cursor-pointer"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+inviteUserForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentIsSuperAdmin) return;
+
+  const email = inviteEmailInput.value.trim().toLowerCase();
+  const rol = inviteRoleSelect.value === "superadmin" ? "superadmin" : "admin";
+  if (!email) return;
+
+  btnSendInvite.disabled = true;
+  btnSendInvite.textContent = "Guardando...";
+
+  try {
+    // Si el usuario ya existe en la colección usuarios, aprobarlo y actualizar su rol directamente
+    const existingUser = usuarios.find((u) => String(u.email ?? "").toLowerCase() === email);
+    if (existingUser) {
+      await updateDoc(doc(db, USERS_COLLECTION, existingUser.uid || existingUser.id), {
+        estado: "aprobado",
+        rol,
+        actualizadoEn: serverTimestamp()
+      });
+      inviteFeedback.className = "text-xs rounded-xl px-3.5 py-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200";
+      inviteFeedback.textContent = `${email} ya estaba registrado y fue aprobado como ${rol === "superadmin" ? "Super Admin" : "Admin"}.`;
+      inviteUserForm.reset();
+      return;
+    }
+
+    await setDoc(doc(db, INVITATIONS_COLLECTION, email), {
+      email,
+      rol,
+      invitadoPor: currentUser?.email || "",
+      creadoEn: serverTimestamp()
+    });
+
+    const msg = buildInviteMessage(email, rol);
+    const mailtoHref = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Invitación a CHAPTER — Entradas QR")}&body=${encodeURIComponent(msg)}`;
+    const waHref = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+
+    inviteFeedback.className = "text-xs rounded-xl px-3.5 py-3 bg-emerald-50 text-emerald-900 border border-emerald-200 space-y-2";
+    inviteFeedback.innerHTML = `
+      <p class="font-semibold">¡Invitación creada para ${escapeHtml(email)}!</p>
+      <p class="text-emerald-800">Cuando ingrese con su Google entrará automáticamente como <strong>${rol === "superadmin" ? "Super Admin" : "Admin"}</strong>. Mandale el acceso:</p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <a href="${mailtoHref}" class="bg-zinc-900 hover:bg-zinc-800 text-white font-semibold px-3 py-1.5 rounded-lg transition">Enviar por Email</a>
+        <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg transition">Enviar por WhatsApp</a>
+        <button type="button" id="btn-copy-last-invite" class="bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">Copiar enlace</button>
+      </div>
+    `;
+
+    inviteFeedback.querySelector("#btn-copy-last-invite")?.addEventListener("click", async (ev) => {
+      try {
+        await navigator.clipboard.writeText(msg);
+        ev.target.textContent = "¡Copiado!";
+      } catch (_) {
+        alert(msg);
+      }
+    });
+
+    inviteUserForm.reset();
+  } catch (err) {
+    console.error("Error creando invitación:", err);
+    inviteFeedback.className = "text-xs rounded-xl px-3.5 py-2.5 bg-red-50 text-red-700 border border-red-200";
+    inviteFeedback.textContent = "No se pudo guardar la invitación. Revisá las reglas de Firestore.";
+  } finally {
+    btnSendInvite.disabled = false;
+    btnSendInvite.textContent = "Invitar";
+  }
+});
+
+invitationsListContainer.addEventListener("click", async (e) => {
+  if (!currentIsSuperAdmin) return;
+
+  const copyBtn = e.target.closest("button[data-invite-copy]");
+  if (copyBtn) {
+    const msg = buildInviteMessage(copyBtn.dataset.inviteCopy, copyBtn.dataset.inviteRol);
+    try {
+      await navigator.clipboard.writeText(msg);
+      copyBtn.textContent = "¡Copiado!";
+      setTimeout(() => (copyBtn.textContent = "Copiar"), 1500);
+    } catch (_) {
+      alert(msg);
+    }
+    return;
+  }
+
+  const delBtn = e.target.closest("button[data-invite-delete]");
+  if (delBtn) {
+    const email = delBtn.dataset.inviteDelete;
+    delBtn.disabled = true;
+    try {
+      await deleteDoc(doc(db, INVITATIONS_COLLECTION, email));
+    } catch (err) {
+      console.error("Error cancelando invitación:", err);
+      delBtn.disabled = false;
+    }
   }
 });
 
