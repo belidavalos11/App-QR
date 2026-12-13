@@ -1,4 +1,5 @@
 import { db } from "./firebase-config.js";
+import { initAuthGuard, logout } from "./auth.js";
 import {
   collection,
   doc,
@@ -20,6 +21,8 @@ let isProcessing = false;
 let resetTimerId = null;
 let html5QrCode = null;
 let audioCtx = null;
+let unsubscribeCounter = null;
+let scannerStarted = false;
 
 // Cache en memoria sincronizada con onSnapshot para contador y respaldo por DNI
 const guestsByDni = new Map();
@@ -27,6 +30,8 @@ const guestsByDni = new Map();
 // ==========================================
 // ELEMENTOS DEL DOM
 // ==========================================
+const scannerApp = document.getElementById("scanner-app");
+const btnScannerLogout = document.getElementById("btn-scanner-logout");
 const counterIn = document.getElementById("counter-in");
 const counterTotal = document.getElementById("counter-total");
 
@@ -174,8 +179,9 @@ function playDuplicateAlertSound() {
 // CONTADOR EN VIVO Y CACHE DE DNIs
 // ==========================================
 function startLiveCounter() {
+  if (unsubscribeCounter) return;
   const colRef = collection(db, COLLECTION_NAME);
-  onSnapshot(
+  unsubscribeCounter = onSnapshot(
     colRef,
     (snapshot) => {
       guestsByDni.clear();
@@ -496,7 +502,36 @@ manualDniForm.addEventListener("submit", async (e) => {
 });
 
 // ==========================================
-// INICIALIZACIÓN
+// INICIALIZACIÓN CON GOOGLE AUTH
 // ==========================================
-startLiveCounter();
-startCameraScanner();
+btnScannerLogout.addEventListener("click", logout);
+
+async function stopScannerSession() {
+  if (unsubscribeCounter) {
+    unsubscribeCounter();
+    unsubscribeCounter = null;
+  }
+  if (html5QrCode && html5QrCode.isScanning) {
+    try {
+      await html5QrCode.stop();
+    } catch (_) {
+      // Ignorar si ya estaba detenida
+    }
+  }
+  scannerStarted = false;
+  scannerApp.classList.add("hidden");
+}
+
+initAuthGuard({
+  onAuthorized() {
+    scannerApp.classList.remove("hidden");
+    startLiveCounter();
+    if (!scannerStarted) {
+      scannerStarted = true;
+      startCameraScanner();
+    }
+  },
+  onUnauthorized() {
+    stopScannerSession();
+  }
+});

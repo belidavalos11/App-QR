@@ -1,8 +1,15 @@
 import { db } from "./firebase-config.js";
 import {
+  USERS_COLLECTION,
+  initAuthGuard,
+  isBootstrapSuperAdmin,
+  logout
+} from "./auth.js";
+import {
   collection,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   onSnapshot,
   serverTimestamp,
@@ -10,44 +17,51 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ==========================================
-// CONFIGURACIÓN
+// CONFIGURACIÓN Y ESTADO
 // ==========================================
-const ADMIN_PIN = "1234";
-const SESSION_KEY = "patogym_admin_unlocked";
 const COLLECTION_NAME = "invitados";
 
-// ==========================================
-// ESTADO EN MEMORIA
-// ==========================================
 let invitados = [];
-let unsubscribeSnapshot = null;
+let usuarios = [];
+let unsubscribeGuests = null;
+let unsubscribeUsers = null;
 let currentQrGuest = null;
+let currentUser = null;
+let currentIsSuperAdmin = false;
 
 // ==========================================
 // ELEMENTOS DEL DOM
 // ==========================================
-const pinModal = document.getElementById("pin-modal");
-const pinForm = document.getElementById("pin-form");
-const pinInput = document.getElementById("pin-input");
-const pinError = document.getElementById("pin-error");
 const adminApp = document.getElementById("admin-app");
-const btnLock = document.getElementById("btn-lock");
+const btnLogout = document.getElementById("btn-logout");
+
+const userAvatar = document.getElementById("user-avatar");
+const userName = document.getElementById("user-name");
+const userEmail = document.getElementById("user-email");
+const userRoleBadge = document.getElementById("user-role-badge");
 
 const btnMenuOpen = document.getElementById("btn-menu-open");
 const btnMenuClose = document.getElementById("btn-menu-close");
 const menuDrawer = document.getElementById("menu-drawer");
 const menuBackdrop = document.getElementById("menu-backdrop");
 const menuLinks = document.querySelectorAll("[data-menu-link]");
+const menuPendingDot = document.getElementById("menu-pending-dot");
+const menuPendingBadge = document.getElementById("menu-pending-badge");
+
+const superAdminOnlyEls = document.querySelectorAll("[data-superadmin-only]");
+const listaSubtitle = document.getElementById("lista-subtitle");
 
 const statTotal = document.getElementById("stat-total");
 const statIngresados = document.getElementById("stat-ingresados");
 const statPendientes = document.getElementById("stat-pendientes");
 const badgeListaCount = document.getElementById("badge-lista-count");
+const badgePendingUsers = document.getElementById("badge-pending-users");
 
 const accordionTriggers = document.querySelectorAll("[data-accordion-trigger]");
 
 const fileInput = document.getElementById("file-input");
 const btnImport = document.getElementById("btn-import");
+const btnExportExcel = document.getElementById("btn-export-excel");
 const importFeedback = document.getElementById("import-feedback");
 
 const manualForm = document.getElementById("manual-form");
@@ -60,6 +74,7 @@ const manualFeedback = document.getElementById("manual-feedback");
 const searchInput = document.getElementById("search-input");
 const guestsTableBody = document.getElementById("guests-table-body");
 const guestsCardsContainer = document.getElementById("guests-cards-container");
+const usersListContainer = document.getElementById("users-list-container");
 
 const qrModal = document.getElementById("qr-modal");
 const qrModalSubtitle = document.getElementById("qr-modal-subtitle");
@@ -130,46 +145,6 @@ function getExistingDniSet() {
 }
 
 // ==========================================
-// ACCESO CON PIN
-// ==========================================
-function unlockAdmin() {
-  sessionStorage.setItem(SESSION_KEY, "true");
-  pinModal.classList.add("hidden");
-  adminApp.classList.remove("hidden");
-  pinError.classList.add("hidden");
-  pinInput.value = "";
-  startRealtimeListener();
-}
-
-function lockAdmin() {
-  sessionStorage.removeItem(SESSION_KEY);
-  if (unsubscribeSnapshot) {
-    unsubscribeSnapshot();
-    unsubscribeSnapshot = null;
-  }
-  adminApp.classList.add("hidden");
-  pinModal.classList.remove("hidden");
-  pinInput.value = "";
-  pinInput.focus();
-}
-
-pinForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (pinInput.value.trim() === ADMIN_PIN) {
-    unlockAdmin();
-  } else {
-    pinError.classList.remove("hidden");
-    pinInput.value = "";
-    pinInput.focus();
-  }
-});
-
-btnLock.addEventListener("click", () => {
-  closeMenu();
-  lockAdmin();
-});
-
-// ==========================================
 // MENÚ HAMBURGUESA (DRAWER)
 // ==========================================
 function openMenu() {
@@ -197,6 +172,17 @@ menuLinks.forEach((link) => {
   });
 });
 
+btnLogout.addEventListener("click", async () => {
+  closeMenu();
+  await logout();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menuDrawer.classList.contains("hidden")) {
+    closeMenu();
+  }
+});
+
 // ==========================================
 // SECCIONES DESPLEGABLES (ACORDEÓN)
 // ==========================================
@@ -220,7 +206,6 @@ function openAccordion(key, forceOpen = false) {
   const isCurrentlyOpen = !panel.classList.contains("hidden");
   const shouldOpen = forceOpen ? true : !isCurrentlyOpen;
 
-  // Cerrar las demás secciones para mantener la pantalla limpia
   accordionTriggers.forEach((btn) => {
     const otherKey = btn.dataset.accordionTrigger;
     if (otherKey !== key) {
@@ -236,27 +221,81 @@ accordionTriggers.forEach((btn) => {
     openAccordion(btn.dataset.accordionTrigger);
   });
 });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !menuDrawer.classList.contains("hidden")) {
+
+// ==========================================
+// AUTENTICACIÓN CON GOOGLE Y ROLES
+// ==========================================
+function applyRoleVisibility(isSuperAdmin) {
+  superAdminOnlyEls.forEach((el) => {
+    el.classList.toggle("hidden", !isSuperAdmin);
+  });
+
+  listaSubtitle.textContent = isSuperAdmin
+    ? "Buscar, ver QR o eliminar"
+    : "Buscar y consultar invitados";
+
+  userRoleBadge.textContent = isSuperAdmin ? "Super Admin" : "Admin";
+  userRoleBadge.className = isSuperAdmin
+    ? "inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300"
+    : "inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300";
+}
+
+function stopRealtimeListeners() {
+  if (unsubscribeGuests) {
+    unsubscribeGuests();
+    unsubscribeGuests = null;
+  }
+  if (unsubscribeUsers) {
+    unsubscribeUsers();
+    unsubscribeUsers = null;
+  }
+}
+
+initAuthGuard({
+  onAuthorized({ user, profile, isSuperAdmin }) {
+    currentUser = user;
+    currentIsSuperAdmin = isSuperAdmin;
+
+    userName.textContent = profile.nombre || user.displayName || "Usuario";
+    userEmail.textContent = user.email || "";
+    if (user.photoURL) {
+      userAvatar.src = user.photoURL;
+      userAvatar.classList.remove("hidden");
+    } else {
+      userAvatar.classList.add("hidden");
+    }
+
+    applyRoleVisibility(isSuperAdmin);
+    adminApp.classList.remove("hidden");
+
+    startGuestsListener();
+    if (isSuperAdmin) {
+      startUsersListener();
+    } else if (unsubscribeUsers) {
+      unsubscribeUsers();
+      unsubscribeUsers = null;
+    }
+
+    // Re-renderizar por si cambió el rol en vivo
+    renderGuests();
+  },
+  onUnauthorized() {
+    currentUser = null;
+    currentIsSuperAdmin = false;
+    stopRealtimeListeners();
     closeMenu();
+    adminApp.classList.add("hidden");
   }
 });
 
-// Verificar sesión al cargar
-if (sessionStorage.getItem(SESSION_KEY) === "true") {
-  unlockAdmin();
-} else {
-  pinInput.focus();
-}
-
 // ==========================================
-// ESCUCHA EN TIEMPO REAL (FIRESTORE)
+// ESCUCHA EN TIEMPO REAL: INVITADOS
 // ==========================================
-function startRealtimeListener() {
-  if (unsubscribeSnapshot) return;
+function startGuestsListener() {
+  if (unsubscribeGuests) return;
 
   const colRef = collection(db, COLLECTION_NAME);
-  unsubscribeSnapshot = onSnapshot(
+  unsubscribeGuests = onSnapshot(
     colRef,
     (snapshot) => {
       invitados = snapshot.docs.map((docSnap) => ({
@@ -264,7 +303,6 @@ function startRealtimeListener() {
         ...docSnap.data()
       }));
 
-      // Ordenar por fecha de creación descendente (los más nuevos primero)
       invitados.sort((a, b) => {
         const timeA = a.creadoEn?.toMillis ? a.creadoEn.toMillis() : 0;
         const timeB = b.creadoEn?.toMillis ? b.creadoEn.toMillis() : 0;
@@ -295,7 +333,7 @@ function updateCounters() {
 }
 
 // ==========================================
-// RENDERIZADO Y BÚSQUEDA
+// RENDERIZADO Y BÚSQUEDA DE INVITADOS
 // ==========================================
 function getFilteredGuests() {
   const term = searchInput.value.trim().toLowerCase();
@@ -328,8 +366,8 @@ function renderStatusBadge(guest) {
     `;
   }
   return `
-    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
-      <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-600">
+      <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
       Pendiente
     </span>
   `;
@@ -342,8 +380,8 @@ function renderGuests() {
     const emptyMsg = invitados.length === 0
       ? "Todavía no hay invitados cargados."
       : "No se encontraron invitados para esa búsqueda.";
-    guestsTableBody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-slate-400">${emptyMsg}</td></tr>`;
-    guestsCardsContainer.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm px-4">${emptyMsg}</div>`;
+    guestsTableBody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-zinc-400">${emptyMsg}</td></tr>`;
+    guestsCardsContainer.innerHTML = `<div class="py-10 text-center text-zinc-400 text-sm px-4">${emptyMsg}</div>`;
     return;
   }
 
@@ -353,10 +391,20 @@ function renderGuests() {
       const nombreCompleto = `${escapeHtml(g.nombre)} ${escapeHtml(g.apellido)}`;
       const dniEsc = escapeHtml(g.dni);
       const tokenEsc = escapeHtml(g.token || g.id);
+      const deleteBtn = currentIsSuperAdmin
+        ? `<button
+            type="button"
+            data-action="delete"
+            data-token="${tokenEsc}"
+            class="inline-flex items-center bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Eliminar
+          </button>`
+        : "";
       return `
-        <tr class="hover:bg-slate-50/80 transition">
-          <td class="py-3.5 px-5 font-medium text-slate-900">${nombreCompleto}</td>
-          <td class="py-3.5 px-5 text-slate-600 font-mono">${dniEsc}</td>
+        <tr class="hover:bg-zinc-50/80 transition">
+          <td class="py-3.5 px-5 font-medium text-zinc-900">${nombreCompleto}</td>
+          <td class="py-3.5 px-5 text-zinc-600 font-mono">${dniEsc}</td>
           <td class="py-3.5 px-5">${renderStatusBadge(g)}</td>
           <td class="py-3.5 px-5 text-right space-x-2 whitespace-nowrap">
             <button
@@ -367,14 +415,7 @@ function renderGuests() {
             >
               Ver / Descargar QR
             </button>
-            <button
-              type="button"
-              data-action="delete"
-              data-token="${tokenEsc}"
-              class="inline-flex items-center bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Eliminar
-            </button>
+            ${deleteBtn}
           </td>
         </tr>
       `;
@@ -387,12 +428,22 @@ function renderGuests() {
       const nombreCompleto = `${escapeHtml(g.nombre)} ${escapeHtml(g.apellido)}`;
       const dniEsc = escapeHtml(g.dni);
       const tokenEsc = escapeHtml(g.token || g.id);
+      const deleteBtn = currentIsSuperAdmin
+        ? `<button
+            type="button"
+            data-action="delete"
+            data-token="${tokenEsc}"
+            class="bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
+          >
+            Eliminar
+          </button>`
+        : "";
       return `
         <div class="p-4 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <p class="font-semibold text-slate-900">${nombreCompleto}</p>
-              <p class="text-xs text-slate-500 font-mono mt-0.5">DNI: ${dniEsc}</p>
+              <p class="font-semibold text-zinc-900">${nombreCompleto}</p>
+              <p class="text-xs text-zinc-500 font-mono mt-0.5">DNI: ${dniEsc}</p>
             </div>
             <div>${renderStatusBadge(g)}</div>
           </div>
@@ -405,14 +456,7 @@ function renderGuests() {
             >
               Ver / Descargar QR
             </button>
-            <button
-              type="button"
-              data-action="delete"
-              data-token="${tokenEsc}"
-              class="bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs py-2 px-3 rounded-lg transition cursor-pointer"
-            >
-              Eliminar
-            </button>
+            ${deleteBtn}
           </div>
         </div>
       `;
@@ -422,7 +466,6 @@ function renderGuests() {
 
 searchInput.addEventListener("input", renderGuests);
 
-// Delegación de eventos para botones QR y Eliminar
 function handleListClick(e) {
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
@@ -434,7 +477,7 @@ function handleListClick(e) {
 
   if (action === "qr") {
     openQrModal(guest);
-  } else if (action === "delete") {
+  } else if (action === "delete" && currentIsSuperAdmin) {
     deleteGuest(guest);
   }
 }
@@ -443,10 +486,11 @@ guestsTableBody.addEventListener("click", handleListClick);
 guestsCardsContainer.addEventListener("click", handleListClick);
 
 // ==========================================
-// CARGA INDIVIDUAL MANUAL
+// CARGA INDIVIDUAL MANUAL (SOLO SUPER ADMIN)
 // ==========================================
 manualForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!currentIsSuperAdmin) return;
 
   const nombre = inputNombre.value.trim();
   const apellido = inputApellido.value.trim();
@@ -494,9 +538,11 @@ manualForm.addEventListener("submit", async (e) => {
 });
 
 // ==========================================
-// IMPORTACIÓN MASIVA DESDE EXCEL / CSV
+// IMPORTAR Y EXPORTAR EXCEL (SOLO SUPER ADMIN)
 // ==========================================
 btnImport.addEventListener("click", async () => {
+  if (!currentIsSuperAdmin) return;
+
   const file = fileInput.files?.[0];
   if (!file) {
     showFeedback(importFeedback, "Seleccioná primero un archivo .xlsx, .xls o .csv.", "warning");
@@ -529,7 +575,6 @@ btnImport.addEventListener("click", async () => {
     let duplicados = 0;
 
     for (const row of rows) {
-      // Mapear encabezados ignorando mayúsculas, espacios y tildes
       const normalizedRow = {};
       for (const [key, val] of Object.entries(row)) {
         normalizedRow[normalizeHeader(key)] = val;
@@ -539,7 +584,6 @@ btnImport.addEventListener("click", async () => {
       const apellido = String(normalizedRow["APELLIDO"] ?? "").trim();
       const dniNorm = normalizeDni(normalizedRow["DNI"]);
 
-      // Ignorar filas completamente vacías o sin DNI
       if (!dniNorm && !nombre && !apellido) continue;
       if (!dniNorm) continue;
 
@@ -561,7 +605,6 @@ btnImport.addEventListener("click", async () => {
       });
     }
 
-    // Guardar en lotes (máximo 450 por batch para respetar el límite de 500 de Firestore)
     const BATCH_SIZE = 450;
     for (let i = 0; i < nuevos.length; i += BATCH_SIZE) {
       const chunk = nuevos.slice(i, i + BATCH_SIZE);
@@ -589,10 +632,34 @@ btnImport.addEventListener("click", async () => {
   }
 });
 
+btnExportExcel.addEventListener("click", () => {
+  if (!currentIsSuperAdmin) return;
+
+  if (invitados.length === 0) {
+    showFeedback(importFeedback, "No hay invitados para exportar.", "warning");
+    return;
+  }
+
+  const rows = invitados.map((g) => ({
+    NOMBRE: g.nombre || "",
+    APELLIDO: g.apellido || "",
+    DNI: g.dni || "",
+    ESTADO: g.estado === "ingresado" ? "Ingresó" : "Pendiente",
+    HORA_INGRESO: g.fechaIngreso ? formatTime(g.fechaIngreso) : ""
+  }));
+
+  const worksheet = window.XLSX.utils.json_to_sheet(rows);
+  const workbook = window.XLSX.utils.book_new();
+  window.XLSX.utils.book_append_sheet(workbook, worksheet, "Invitados");
+  window.XLSX.writeFile(workbook, "CHAPTER_Invitados.xlsx");
+});
+
 // ==========================================
-// ELIMINAR INVITADO
+// ELIMINAR INVITADO (SOLO SUPER ADMIN)
 // ==========================================
 async function deleteGuest(guest) {
+  if (!currentIsSuperAdmin) return;
+
   const confirmed = window.confirm(
     `¿Eliminar a ${guest.nombre} ${guest.apellido} (DNI ${guest.dni})?\nSu QR dejará de ser válido inmediatamente.`
   );
@@ -605,6 +672,193 @@ async function deleteGuest(guest) {
     alert("No se pudo eliminar el invitado. Revisá tu conexión.");
   }
 }
+
+// ==========================================
+// GESTIÓN DE USUARIOS Y SOLICITUDES (SOLO SUPER ADMIN)
+// ==========================================
+function startUsersListener() {
+  if (unsubscribeUsers) return;
+
+  const usersRef = collection(db, USERS_COLLECTION);
+  unsubscribeUsers = onSnapshot(
+    usersRef,
+    (snapshot) => {
+      usuarios = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      }));
+
+      // Orden: pendientes primero, luego aprobados, luego rechazados
+      const order = { pendiente: 0, aprobado: 1, rechazado: 2 };
+      usuarios.sort((a, b) => {
+        const diff = (order[a.estado] ?? 3) - (order[b.estado] ?? 3);
+        if (diff !== 0) return diff;
+        return String(a.email ?? "").localeCompare(String(b.email ?? ""));
+      });
+
+      renderUsers();
+    },
+    (err) => {
+      console.error("Error al escuchar usuarios:", err);
+      usersListContainer.innerHTML = `<div class="py-8 text-center text-red-600 text-sm px-4">Error al cargar usuarios. Revisá las reglas de Firestore.</div>`;
+    }
+  );
+}
+
+function renderUsers() {
+  const pendingCount = usuarios.filter((u) => u.estado === "pendiente").length;
+
+  if (pendingCount > 0) {
+    badgePendingUsers.textContent = `${pendingCount} ${pendingCount === 1 ? "pendiente" : "pendientes"}`;
+    badgePendingUsers.classList.remove("hidden");
+    menuPendingBadge.textContent = pendingCount;
+    menuPendingBadge.classList.remove("hidden");
+    menuPendingDot.classList.remove("hidden");
+  } else {
+    badgePendingUsers.classList.add("hidden");
+    menuPendingBadge.classList.add("hidden");
+    menuPendingDot.classList.add("hidden");
+  }
+
+  if (usuarios.length === 0) {
+    usersListContainer.innerHTML = `<div class="py-8 text-center text-zinc-400 text-sm">Todavía no hay solicitudes ni usuarios registrados.</div>`;
+    return;
+  }
+
+  usersListContainer.innerHTML = usuarios
+    .map((u) => {
+      const uid = escapeHtml(u.uid || u.id);
+      const nombre = escapeHtml(u.nombre || u.email || "Usuario");
+      const email = escapeHtml(u.email || "");
+      const isSelf = currentUser && (u.uid === currentUser.uid || u.id === currentUser.uid);
+      const isBootstrap = isBootstrapSuperAdmin(u.email);
+      const isProtected = isSelf || isBootstrap;
+
+      let statusBadge = "";
+      if (u.estado === "pendiente") {
+        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Pendiente</span>`;
+      } else if (u.estado === "aprobado") {
+        const rolLabel = u.rol === "superadmin" ? "Super Admin" : "Admin";
+        const rolColor = u.rol === "superadmin" ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-700";
+        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${rolColor}">${rolLabel}</span>`;
+      } else {
+        statusBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">Rechazado</span>`;
+      }
+
+      let actionsHtml = "";
+      if (isProtected) {
+        actionsHtml = `<span class="text-xs text-zinc-400 italic">${isSelf ? "Tu cuenta" : "Super Admin principal"}</span>`;
+      } else if (u.estado === "pendiente") {
+        actionsHtml = `
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-user-action="approve-admin"
+              data-uid="${uid}"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Aprobar (Admin)
+            </button>
+            <button
+              type="button"
+              data-user-action="approve-superadmin"
+              data-uid="${uid}"
+              class="bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Aprobar (Super Admin)
+            </button>
+            <button
+              type="button"
+              data-user-action="reject"
+              data-uid="${uid}"
+              class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Rechazar
+            </button>
+          </div>
+        `;
+      } else if (u.estado === "aprobado") {
+        const nextRoleAction = u.rol === "superadmin" ? "set-admin" : "set-superadmin";
+        const nextRoleLabel = u.rol === "superadmin" ? "Pasar a Admin" : "Hacer Super Admin";
+        actionsHtml = `
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-user-action="${nextRoleAction}"
+              data-uid="${uid}"
+              class="bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              ${nextRoleLabel}
+            </button>
+            <button
+              type="button"
+              data-user-action="reject"
+              data-uid="${uid}"
+              class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Revocar acceso
+            </button>
+          </div>
+        `;
+      } else {
+        actionsHtml = `
+          <button
+            type="button"
+            data-user-action="approve-admin"
+            data-uid="${uid}"
+            class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Aprobar acceso
+          </button>
+        `;
+      }
+
+      return `
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <p class="font-semibold text-sm text-zinc-900 truncate">${nombre}</p>
+              ${statusBadge}
+            </div>
+            <p class="text-xs text-zinc-500 truncate mt-0.5">${email}</p>
+          </div>
+          <div class="shrink-0">${actionsHtml}</div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+usersListContainer.addEventListener("click", async (e) => {
+  if (!currentIsSuperAdmin) return;
+  const btn = e.target.closest("button[data-user-action]");
+  if (!btn) return;
+
+  const action = btn.dataset.userAction;
+  const uid = btn.dataset.uid;
+  if (!uid) return;
+
+  btn.disabled = true;
+  const userRef = doc(db, USERS_COLLECTION, uid);
+
+  try {
+    if (action === "approve-admin") {
+      await updateDoc(userRef, { estado: "aprobado", rol: "admin", actualizadoEn: serverTimestamp() });
+    } else if (action === "approve-superadmin") {
+      await updateDoc(userRef, { estado: "aprobado", rol: "superadmin", actualizadoEn: serverTimestamp() });
+    } else if (action === "set-superadmin") {
+      await updateDoc(userRef, { rol: "superadmin", actualizadoEn: serverTimestamp() });
+    } else if (action === "set-admin") {
+      await updateDoc(userRef, { rol: "admin", actualizadoEn: serverTimestamp() });
+    } else if (action === "reject") {
+      await updateDoc(userRef, { estado: "rechazado", actualizadoEn: serverTimestamp() });
+    }
+  } catch (err) {
+    console.error("Error actualizando usuario:", err);
+    alert("No se pudo actualizar el usuario. Revisá las reglas de Firestore.");
+    btn.disabled = false;
+  }
+});
 
 // ==========================================
 // MODAL Y GENERACIÓN DE QR EN CANVAS
@@ -627,11 +881,9 @@ async function openQrModal(guest) {
 
   const ctx = qrCanvas.getContext("2d");
 
-  // Fondo blanco completo
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-  // Generar QR conteniendo ÚNICAMENTE el token en un canvas auxiliar
   const offscreen = document.createElement("canvas");
   await window.QRCode.toCanvas(offscreen, guest.token || guest.id, {
     width: qrSize,
@@ -645,7 +897,6 @@ async function openQrModal(guest) {
 
   ctx.drawImage(offscreen, paddingX, paddingTop, qrSize, qrSize);
 
-  // Imprimir texto "Nombre Apellido - DNI" debajo del QR ajustando tamaño si es largo
   ctx.fillStyle = "#0f172a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
