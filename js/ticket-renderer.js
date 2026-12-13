@@ -85,14 +85,71 @@ export async function renderTicketCanvas(canvas, { nombre, apellido, token }) {
   ctx.restore();
 }
 
-export function downloadTicketCanvas(canvas, { nombre, apellido, dni }) {
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("No se pudo generar la imagen PNG."));
+      }, "image/png");
+      return;
+    }
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      const [header, base64] = dataUrl.split(",");
+      const mime = header.match(/:(.*?);/)?.[1] || "image/png";
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      resolve(new Blob([bytes], { type: mime }));
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+export async function downloadTicketCanvas(canvas, { nombre, apellido, dni }) {
   const safeName = `${nombre ?? ""}_${apellido ?? ""}_${dni ?? ""}`
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fileName = `CHAPTER_${safeName || "Entrada"}.png`;
 
+  const blob = await canvasToPngBlob(canvas);
+
+  // En iOS o navegadores embebidos (WhatsApp/Instagram), a.download suele ignorarse:
+  // usar Web Share API con archivo permite guardar directo en la galería
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(ua);
+
+  if ((isIOS || isInApp) && typeof navigator.share === "function" && typeof File !== "undefined") {
+    const file = new File([blob], fileName, { type: "image/png" });
+    if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "Mi Entrada CHAPTER"
+        });
+        return "shared";
+      } catch (err) {
+        // Si el usuario canceló la hoja de compartir, no forzar otra acción
+        if (err?.name === "AbortError") return "cancelled";
+      }
+    }
+  }
+
+  // Descarga estándar con Blob URL adjuntando el <a> al DOM (funciona en Desktop y Android)
+  const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.download = `CHAPTER_${safeName}.png`;
-  link.href = canvas.toDataURL("image/png");
+  link.href = objectUrl;
+  link.download = fileName;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
   link.click();
+  document.body.removeChild(link);
+
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+  return "downloaded";
 }

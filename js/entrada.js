@@ -237,9 +237,30 @@ guestRequestForm.addEventListener("submit", async (e) => {
 // ==========================================
 // DESCARGA DE ENTRADA
 // ==========================================
-btnDownloadMyTicket.addEventListener("click", () => {
+btnDownloadMyTicket.addEventListener("click", async () => {
   if (!currentTicketData) return;
-  downloadTicketCanvas(guestTicketCanvas, currentTicketData);
+
+  const originalHtml = btnDownloadMyTicket.innerHTML;
+  btnDownloadMyTicket.disabled = true;
+  btnDownloadMyTicket.textContent = "Preparando descarga...";
+
+  try {
+    const result = await downloadTicketCanvas(guestTicketCanvas, currentTicketData);
+    if (result === "downloaded") {
+      btnDownloadMyTicket.textContent = "¡Entrada descargada!";
+      setTimeout(() => {
+        btnDownloadMyTicket.innerHTML = originalHtml;
+        btnDownloadMyTicket.disabled = false;
+      }, 2000);
+      return;
+    }
+  } catch (err) {
+    console.error("Error al descargar entrada:", err);
+    alert("No se pudo descargar automáticamente. Mantené presionada la imagen de la entrada para guardarla.");
+  }
+
+  btnDownloadMyTicket.innerHTML = originalHtml;
+  btnDownloadMyTicket.disabled = false;
 });
 
 // ==========================================
@@ -291,7 +312,9 @@ onAuthStateChanged(auth, (user) => {
           token: data.ticketToken
         };
         showView("approved");
+        btnDownloadMyTicket.disabled = true;
         await renderTicketCanvas(guestTicketCanvas, currentTicketData);
+        btnDownloadMyTicket.disabled = false;
       } else if (data.estado === "rechazada") {
         showView("rejected");
       } else {

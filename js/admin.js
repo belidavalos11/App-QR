@@ -1520,9 +1520,14 @@ function closeQrModal() {
   currentQrGuest = null;
 }
 
-btnDownloadQr.addEventListener("click", () => {
+btnDownloadQr.addEventListener("click", async () => {
   if (!currentQrGuest) return;
-  downloadTicketCanvas(qrCanvas, currentQrGuest);
+  try {
+    await downloadTicketCanvas(qrCanvas, currentQrGuest);
+  } catch (err) {
+    console.error("Error al descargar QR:", err);
+    alert("No se pudo descargar la imagen.");
+  }
 });
 
 btnCloseQr.addEventListener("click", closeQrModal);
