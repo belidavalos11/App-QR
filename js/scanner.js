@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { initAuthGuard, logout } from "./auth.js";
+import { initAuthGuard } from "./auth.js";
 import {
   collection,
   doc,
@@ -31,7 +31,6 @@ const guestsByDni = new Map();
 // ELEMENTOS DEL DOM
 // ==========================================
 const scannerApp = document.getElementById("scanner-app");
-const btnScannerLogout = document.getElementById("btn-scanner-logout");
 const counterIn = document.getElementById("counter-in");
 const counterTotal = document.getElementById("counter-total");
 
@@ -504,8 +503,6 @@ manualDniForm.addEventListener("submit", async (e) => {
 // ==========================================
 // INICIALIZACIÓN CON GOOGLE AUTH
 // ==========================================
-btnScannerLogout.addEventListener("click", logout);
-
 async function stopScannerSession() {
   if (unsubscribeCounter) {
     unsubscribeCounter();
