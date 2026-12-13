@@ -1225,7 +1225,7 @@ invitationsListContainer.addEventListener("click", async (e) => {
 // ==========================================
 // MODAL Y GENERACIÓN DE ENTRADA QR EN CANVAS
 // ==========================================
-const TICKET_TEMPLATE_SRC = "./assets/ticket-template.jpg";
+const TICKET_TEMPLATE_SRC = "./assets/ticket-template.jpg?v=2";
 let ticketTemplateImgPromise = null;
 
 function loadTicketTemplate() {
@@ -1267,9 +1267,9 @@ async function openQrModal(guest) {
   }
 
   // Coordenadas exactas del recuadro blanco interior (preservando el brillo amarillo)
-  const boxX = 207 * SCALE;
-  const boxY = 656 * SCALE;
-  const boxSize = 162 * SCALE;
+  const boxX = 166 * SCALE;
+  const boxY = 573 * SCALE;
+  const boxSize = 243 * SCALE;
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(boxX, boxY, boxSize, boxSize);
@@ -1305,7 +1305,7 @@ async function openQrModal(guest) {
   ctx.shadowColor = "rgba(250, 204, 21, 0.45)";
   ctx.shadowBlur = 10 * SCALE;
   ctx.fillStyle = "#fef08a";
-  ctx.fillText(displayName, canvasWidth / 2, 636 * SCALE);
+  ctx.fillText(displayName, canvasWidth / 2, 549 * SCALE);
   ctx.restore();
 
   qrModal.classList.remove("hidden");
