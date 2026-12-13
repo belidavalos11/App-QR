@@ -861,32 +861,61 @@ usersListContainer.addEventListener("click", async (e) => {
 });
 
 // ==========================================
-// MODAL Y GENERACIÓN DE QR EN CANVAS
+// MODAL Y GENERACIÓN DE ENTRADA QR EN CANVAS
 // ==========================================
+const TICKET_TEMPLATE_SRC = "./assets/ticket-template.jpg";
+let ticketTemplateImgPromise = null;
+
+function loadTicketTemplate() {
+  if (!ticketTemplateImgPromise) {
+    ticketTemplateImgPromise = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = (err) => reject(err);
+      img.src = TICKET_TEMPLATE_SRC;
+    });
+  }
+  return ticketTemplateImgPromise;
+}
+
 async function openQrModal(guest) {
   currentQrGuest = guest;
-  const labelText = `${guest.nombre} ${guest.apellido} - ${guest.dni}`;
-  qrModalSubtitle.textContent = labelText;
+  const fullName = `${guest.nombre ?? ""} ${guest.apellido ?? ""}`.trim();
+  qrModalSubtitle.textContent = `${fullName} · DNI ${guest.dni ?? ""}`;
 
-  const qrSize = 320;
-  const paddingX = 28;
-  const paddingTop = 24;
-  const textAreaHeight = 64;
-
-  const canvasWidth = qrSize + paddingX * 2;
-  const canvasHeight = paddingTop + qrSize + textAreaHeight;
+  // Renderizamos a 2x para máxima nitidez del QR y del texto al descargar/enviar por WhatsApp
+  const SCALE = 2;
+  const BASE_W = 576;
+  const BASE_H = 1024;
+  const canvasWidth = BASE_W * SCALE;
+  const canvasHeight = BASE_H * SCALE;
 
   qrCanvas.width = canvasWidth;
   qrCanvas.height = canvasHeight;
 
   const ctx = qrCanvas.getContext("2d");
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  try {
+    const templateImg = await loadTicketTemplate();
+    ctx.drawImage(templateImg, 0, 0, canvasWidth, canvasHeight);
+  } catch (err) {
+    console.error("No se pudo cargar la plantilla de entrada:", err);
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+  }
 
+  // Coordenadas exactas del recuadro blanco interior (preservando el brillo amarillo)
+  const boxX = 207 * SCALE;
+  const boxY = 656 * SCALE;
+  const boxSize = 162 * SCALE;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(boxX, boxY, boxSize, boxSize);
+
+  // Generar QR conteniendo ÚNICAMENTE el token
   const offscreen = document.createElement("canvas");
   await window.QRCode.toCanvas(offscreen, guest.token || guest.id, {
-    width: qrSize,
+    width: boxSize,
     margin: 2,
     errorCorrectionLevel: "M",
     color: {
@@ -895,21 +924,27 @@ async function openQrModal(guest) {
     }
   });
 
-  ctx.drawImage(offscreen, paddingX, paddingTop, qrSize, qrSize);
+  ctx.drawImage(offscreen, boxX, boxY, boxSize, boxSize);
 
-  ctx.fillStyle = "#0f172a";
+  // Imprimir Nombre y Apellido en el espacio negro justo arriba del recuadro QR
+  const displayName = fullName.toUpperCase();
+  const maxTextWidth = (BASE_W - 64) * SCALE;
+  let fontSize = 18 * SCALE;
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-
-  const maxTextWidth = canvasWidth - 32;
-  let fontSize = 18;
-  ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
-  while (ctx.measureText(labelText).width > maxTextWidth && fontSize > 11) {
-    fontSize -= 1;
-    ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif`;
+  ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  while (ctx.measureText(displayName).width > maxTextWidth && fontSize > 11 * SCALE) {
+    fontSize -= 2;
+    ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   }
 
-  ctx.fillText(labelText, canvasWidth / 2, paddingTop + qrSize + textAreaHeight / 2);
+  ctx.save();
+  ctx.shadowColor = "rgba(250, 204, 21, 0.45)";
+  ctx.shadowBlur = 10 * SCALE;
+  ctx.fillStyle = "#fef08a";
+  ctx.fillText(displayName, canvasWidth / 2, 636 * SCALE);
+  ctx.restore();
 
   qrModal.classList.remove("hidden");
   qrModal.classList.add("flex");
