@@ -1,5 +1,6 @@
 import { db } from "./firebase-config.js";
 import { initAuthGuard } from "./auth.js";
+import { initThemeToggle } from "./theme.js";
 import {
   collection,
   doc,
@@ -16,6 +17,8 @@ import {
 // ==========================================
 const COLLECTION_NAME = "invitados";
 const RESULT_LOCK_MS = 2500;
+
+initThemeToggle();
 
 let isProcessing = false;
 let resetTimerId = null;

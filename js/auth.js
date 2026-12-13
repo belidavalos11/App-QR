@@ -46,10 +46,10 @@ function ensureAuthGateElement() {
 
   gate = document.createElement("div");
   gate.id = "auth-gate";
-  gate.className = "fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/95 backdrop-blur-sm p-4";
+  gate.className = "fixed inset-0 z-50 flex items-center justify-center bg-zinc-100/95 dark:bg-zinc-950/95 backdrop-blur-sm p-4";
   gate.innerHTML = `
-    <div id="auth-card" class="bg-white text-zinc-900 rounded-2xl shadow-2xl w-full max-w-sm p-7 sm:p-8 text-center">
-      <p class="text-2xl font-black tracking-[0.25em] uppercase text-zinc-950 mb-1">CHAPTER</p>
+    <div id="auth-card" class="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl w-full max-w-sm p-7 sm:p-8 text-center">
+      <p class="text-2xl font-black tracking-[0.25em] uppercase text-zinc-950 dark:text-white mb-1">CHAPTER</p>
       <div id="auth-content" class="mt-4"></div>
     </div>
   `;
@@ -76,8 +76,8 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
   if (state === "loading") {
     content.innerHTML = `
       <div class="py-6 flex flex-col items-center gap-3">
-        <div class="w-8 h-8 border-2 border-zinc-300 border-t-zinc-950 rounded-full animate-spin"></div>
-        <p class="text-sm text-zinc-500">Verificando sesión...</p>
+        <div class="w-8 h-8 border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-950 dark:border-t-emerald-400 rounded-full animate-spin"></div>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">Verificando sesión...</p>
       </div>
     `;
     return;
@@ -85,7 +85,7 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
 
   if (state === "login") {
     content.innerHTML = `
-      <p class="text-sm text-zinc-500 mb-6">Iniciá sesión con tu cuenta de Google para acceder.</p>
+      <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6">Iniciá sesión con tu cuenta de Google para acceder.</p>
       <button
         id="btn-google-login"
         type="button"
@@ -96,11 +96,11 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
       </button>
       ${
         errorMsg
-          ? `<p class="mt-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">${escapeHtml(errorMsg)}</p>`
+          ? `<p class="mt-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-3 py-2">${escapeHtml(errorMsg)}</p>`
           : ""
       }
-      <div class="mt-5 pt-4 border-t border-zinc-100">
-        <a href="entrada.html" class="text-xs text-zinc-500 hover:text-zinc-900 font-medium transition">
+      <div class="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+        <a href="entrada.html" class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium transition">
           ¿Sos invitado? Obtené o descargá tu entrada →
         </a>
       </div>

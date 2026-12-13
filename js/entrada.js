@@ -1,5 +1,6 @@
 import { auth, db, googleProvider } from "./firebase-config.js";
 import { downloadTicketCanvas, renderTicketCanvas } from "./ticket-renderer.js";
+import { initThemeToggle } from "./theme.js";
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -13,6 +14,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const TICKET_REQUESTS_COLLECTION = "solicitudes_entradas";
+
+initThemeToggle();
 
 // ==========================================
 // ELEMENTOS DEL DOM
