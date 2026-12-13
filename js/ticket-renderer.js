@@ -153,3 +153,64 @@ export async function downloadTicketCanvas(canvas, { nombre, apellido, dni }) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
   return "downloaded";
 }
+
+/**
+ * Comparte la entrada QR por WhatsApp:
+ * - En celular (Web Share API con archivos): adjunta el PNG directo para elegir WhatsApp y contacto.
+ * - En PC / sin soporte de archivos: copia la imagen al portapapeles (o la descarga) y abre wa.me.
+ */
+export async function shareTicketToWhatsApp(canvas, { nombre, apellido, dni }) {
+  const fullName = `${nombre ?? ""} ${apellido ?? ""}`.trim();
+  const safeName = `${nombre ?? ""}_${apellido ?? ""}_${dni ?? ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fileName = `CHAPTER_${safeName || "Entrada"}.png`;
+  const shareText = `¡Hola ${fullName}! Acá tenés tu entrada QR para CHAPTER. Presentala en la puerta junto con tu DNI.`;
+
+  const blob = await canvasToPngBlob(canvas);
+
+  // 1. Celulares (Android/iOS): compartir el archivo PNG directamente (elegir WhatsApp -> contacto)
+  if (typeof navigator.share === "function" && typeof File !== "undefined") {
+    const file = new File([blob], fileName, { type: "image/png" });
+    if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `Entrada CHAPTER - ${fullName}`,
+          text: shareText
+        });
+        return "shared";
+      } catch (err) {
+        if (err?.name === "AbortError") return "cancelled";
+      }
+    }
+  }
+
+  // 2. Fallback Desktop: copiar imagen al portapapeles + descargar si falla + abrir WhatsApp
+  let copiedToClipboard = false;
+  if (navigator.clipboard && typeof window.ClipboardItem !== "undefined") {
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+      copiedToClipboard = true;
+    } catch (_) {
+      // Si el navegador bloquea copiar imagen, descargamos el archivo
+    }
+  }
+
+  if (!copiedToClipboard) {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = fileName;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+  }
+
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  window.open(waUrl, "_blank", "noopener,noreferrer");
+  return copiedToClipboard ? "whatsapp_clipboard" : "whatsapp_downloaded";
+}

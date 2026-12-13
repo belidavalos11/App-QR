@@ -573,11 +573,21 @@
       <div class="flex justify-center mb-5">
         <canvas id="qr-canvas" class="border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-md max-h-[62vh] w-auto h-auto"></canvas>
       </div>
-      <div class="flex gap-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button
+          id="btn-share-qr-wa"
+          type="button"
+          class="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12.031 2C6.507 2 2.01 6.494 2.01 12.016c0 1.766.462 3.49 1.34 5.008L2 22l5.107-1.339a9.985 9.985 0 004.924 1.294h.004c5.522 0 10.015-4.494 10.015-10.016C22.05 6.417 17.554 2 12.031 2zm5.833 14.155c-.246.693-1.434 1.324-1.994 1.404-.508.075-1.167.106-1.884-.122-.435-.138-.993-.322-1.709-.631-3.008-1.298-4.972-4.326-5.122-4.525-.15-.2-1.224-1.628-1.224-3.106 0-1.478.774-2.205 1.049-2.505.275-.3.6-.375.8-.375.2 0 .4.002.575.01.184.009.431-.07.674.514.25.6.85 2.075.925 2.225.075.15.125.325.025.525-.1.2-.15.325-.3.5-.15.175-.315.39-.45.525-.15.15-.306.312-.131.612.175.3.778 1.284 1.67 2.08 1.148 1.024 2.116 1.342 2.416 1.492.3.15.475.125.65-.075.175-.2.75-.875.95-1.175.2-.3.4-.25.675-.15.275.1 1.75.825 2.05.975.3.15.5.225.575.35.075.125.075.725-.171 1.418z"/>
+          </svg>
+          WhatsApp
+        </button>
         <button
           id="btn-download-qr"
           type="button"
-          class="flex-1 bg-zinc-950 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
+          class="flex-1 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
         >
           Descargar PNG
         </button>
@@ -589,6 +599,7 @@
           Cerrar
         </button>
       </div>
+      <p id="qr-share-hint" class="hidden mt-3 text-xs text-emerald-700 dark:text-emerald-400"></p>
     </div>
   </div>
 

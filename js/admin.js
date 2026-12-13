@@ -7,7 +7,11 @@ import {
   isBootstrapSuperAdmin,
   logout
 } from "./auth.js";
-import { downloadTicketCanvas, renderTicketCanvas } from "./ticket-renderer.js";
+import {
+  downloadTicketCanvas,
+  renderTicketCanvas,
+  shareTicketToWhatsApp
+} from "./ticket-renderer.js";
 import { initThemeToggle } from "./theme.js";
 import {
   collection,
@@ -104,9 +108,11 @@ const ticketRequestsContainer = document.getElementById("ticket-requests-contain
 const qrModal = document.getElementById("qr-modal");
 const qrModalSubtitle = document.getElementById("qr-modal-subtitle");
 const qrCanvas = document.getElementById("qr-canvas");
+const btnShareQrWa = document.getElementById("btn-share-qr-wa");
 const btnDownloadQr = document.getElementById("btn-download-qr");
 const btnCloseQr = document.getElementById("btn-close-qr");
 const btnCloseQrFooter = document.getElementById("btn-close-qr-footer");
+const qrShareHint = document.getElementById("qr-share-hint");
 
 // ==========================================
 // UTILIDADES
@@ -473,7 +479,19 @@ function renderGuests() {
               data-token="${tokenEsc}"
               class="inline-flex items-center gap-1.5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer align-middle"
             >
-              Ver / Descargar QR
+              Ver QR
+            </button>
+            <button
+              type="button"
+              data-action="share-wa"
+              data-token="${tokenEsc}"
+              title="Compartir QR por WhatsApp"
+              class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg transition cursor-pointer align-middle"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12.031 2C6.507 2 2.01 6.494 2.01 12.016c0 1.766.462 3.49 1.34 5.008L2 22l5.107-1.339a9.985 9.985 0 004.924 1.294h.004c5.522 0 10.015-4.494 10.015-10.016C22.05 6.417 17.554 2 12.031 2zm5.833 14.155c-.246.693-1.434 1.324-1.994 1.404-.508.075-1.167.106-1.884-.122-.435-.138-.993-.322-1.709-.631-3.008-1.298-4.972-4.326-5.122-4.525-.15-.2-1.224-1.628-1.224-3.106 0-1.478.774-2.205 1.049-2.505.275-.3.6-.375.8-.375.2 0 .4.002.575.01.184.009.431-.07.674.514.25.6.85 2.075.925 2.225.075.15.125.325.025.525-.1.2-.15.325-.3.5-.15.175-.315.39-.45.525-.15.15-.306.312-.131.612.175.3.778 1.284 1.67 2.08 1.148 1.024 2.116 1.342 2.416 1.492.3.15.475.125.65-.075.175-.2.75-.875.95-1.175.2-.3.4-.25.675-.15.275.1 1.75.825 2.05.975.3.15.5.225.575.35.075.125.075.725-.171 1.418z"/>
+              </svg>
+              WhatsApp
             </button>
             ${moreMenuBtn}
           </td>
@@ -517,7 +535,18 @@ function renderGuests() {
               data-token="${tokenEsc}"
               class="flex-1 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold text-xs py-2.5 px-3 rounded-lg transition cursor-pointer"
             >
-              Ver / Descargar QR
+              Ver QR
+            </button>
+            <button
+              type="button"
+              data-action="share-wa"
+              data-token="${tokenEsc}"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2.5 px-3 rounded-lg transition cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12.031 2C6.507 2 2.01 6.494 2.01 12.016c0 1.766.462 3.49 1.34 5.008L2 22l5.107-1.339a9.985 9.985 0 004.924 1.294h.004c5.522 0 10.015-4.494 10.015-10.016C22.05 6.417 17.554 2 12.031 2zm5.833 14.155c-.246.693-1.434 1.324-1.994 1.404-.508.075-1.167.106-1.884-.122-.435-.138-.993-.322-1.709-.631-3.008-1.298-4.972-4.326-5.122-4.525-.15-.2-1.224-1.628-1.224-3.106 0-1.478.774-2.205 1.049-2.505.275-.3.6-.375.8-.375.2 0 .4.002.575.01.184.009.431-.07.674.514.25.6.85 2.075.925 2.225.075.15.125.325.025.525-.1.2-.15.325-.3.5-.15.175-.315.39-.45.525-.15.15-.306.312-.131.612.175.3.778 1.284 1.67 2.08 1.148 1.024 2.116 1.342 2.416 1.492.3.15.475.125.65-.075.175-.2.75-.875.95-1.175.2-.3.4-.25.675-.15.275.1 1.75.825 2.05.975.3.15.5.225.575.35.075.125.075.725-.171 1.418z"/>
+              </svg>
+              WhatsApp
             </button>
             ${moreMenuBtn}
           </div>
@@ -611,6 +640,9 @@ function handleListClick(e) {
   if (action === "qr") {
     closeRowMenu();
     openQrModal(guest);
+  } else if (action === "share-wa") {
+    closeRowMenu();
+    shareGuestQrDirectly(btn, guest);
   } else if (action === "row-menu" && currentIsSuperAdmin) {
     e.stopPropagation();
     openRowMenu(btn, guest);
@@ -1539,6 +1571,34 @@ ticketRequestsContainer?.addEventListener("click", async (e) => {
   }
 });
 
+async function shareGuestQrDirectly(btn, guest) {
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = "Abriendo...";
+  try {
+    const offscreen = document.createElement("canvas");
+    await renderTicketCanvas(offscreen, {
+      nombre: guest.nombre,
+      apellido: guest.apellido,
+      token: guest.token || guest.id
+    });
+    const result = await shareTicketToWhatsApp(offscreen, guest);
+    if (result === "whatsapp_clipboard") {
+      btn.textContent = "¡Copiado!";
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
+      }, 2200);
+      return;
+    }
+  } catch (err) {
+    console.error("Error compartiendo QR por WhatsApp:", err);
+    alert("No se pudo preparar la entrada para compartir.");
+  }
+  btn.innerHTML = originalHtml;
+  btn.disabled = false;
+}
+
 // ==========================================
 // MODAL Y GENERACIÓN DE ENTRADA QR EN CANVAS
 // ==========================================
@@ -1546,6 +1606,7 @@ async function openQrModal(guest) {
   currentQrGuest = guest;
   const fullName = `${guest.nombre ?? ""} ${guest.apellido ?? ""}`.trim();
   qrModalSubtitle.textContent = `${fullName} · DNI ${guest.dni ?? ""}`;
+  qrShareHint.classList.add("hidden");
 
   await renderTicketCanvas(qrCanvas, {
     nombre: guest.nombre,
@@ -1560,8 +1621,34 @@ async function openQrModal(guest) {
 function closeQrModal() {
   qrModal.classList.add("hidden");
   qrModal.classList.remove("flex");
+  qrShareHint.classList.add("hidden");
   currentQrGuest = null;
 }
+
+btnShareQrWa.addEventListener("click", async () => {
+  if (!currentQrGuest) return;
+  const originalHtml = btnShareQrWa.innerHTML;
+  btnShareQrWa.disabled = true;
+  btnShareQrWa.textContent = "Preparando...";
+  qrShareHint.classList.add("hidden");
+
+  try {
+    const result = await shareTicketToWhatsApp(qrCanvas, currentQrGuest);
+    if (result === "whatsapp_clipboard") {
+      qrShareHint.textContent = "Imagen copiada al portapapeles. Elegí el contacto en WhatsApp y pegala con Ctrl+V.";
+      qrShareHint.classList.remove("hidden");
+    } else if (result === "whatsapp_downloaded") {
+      qrShareHint.textContent = "Se descargó el PNG y se abrió WhatsApp para que adjuntes la imagen al contacto.";
+      qrShareHint.classList.remove("hidden");
+    }
+  } catch (err) {
+    console.error("Error al compartir QR por WhatsApp:", err);
+    alert("No se pudo compartir la entrada.");
+  } finally {
+    btnShareQrWa.innerHTML = originalHtml;
+    btnShareQrWa.disabled = false;
+  }
+});
 
 btnDownloadQr.addEventListener("click", async () => {
   if (!currentQrGuest) return;
