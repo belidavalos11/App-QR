@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Administración - Entradas QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS para lectura de Excel/CSV en el cliente -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- QRCode para generación de QR en canvas en el cliente -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Modal Bloqueante de PIN -->
+  <div id="pin-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 sm:p-8 text-center">
+      <div class="mx-auto w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h2 class="text-xl font-bold text-slate-900 mb-1">Acceso Administrador</h2>
+      <p class="text-sm text-slate-500 mb-6">Ingresá el PIN numérico para gestionar las entradas.</p>
+      <form id="pin-form" class="space-y-4">
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="off"
+          placeholder="••••"
+          required
+          class="w-full text-center text-2xl tracking-[0.5em] font-bold border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+        />
+        <p id="pin-error" class="text-sm text-red-600 font-medium hidden">PIN incorrecto. Intentá nuevamente.</p>
+        <button
+          type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold py-3 rounded-xl transition cursor-pointer"
+        >
+          Desbloquear Panel
+        </button>
+      </form>
+      <div class="mt-5 pt-4 border-t border-slate-100">
+        <a href="scanner.html" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+          ¿Sos de seguridad? Ir al Escáner QR →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenido Principal -->
+  <div id="admin-app" class="hidden">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+            QR
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Gestión de Entradas</h1>
+            <p class="text-xs text-slate-500">Panel de Administración en tiempo real</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a
+            href="scanner.html"
+            class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            Abrir Escáner
+          </a>
+          <button
+            id="btn-lock"
+            type="button"
+            title="Bloquear panel"
+            class="inline-flex items-center justify-center p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- Contadores en tiempo real -->
+      <section class="grid grid-cols-3 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+          <p class="text-xs sm:text-sm font-medium text-slate-500">Total</p>
+          <p id="stat-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-xs">
+          <p class="text-xs sm:text-sm font-medium text-emerald-700">Ingresados</p>
+          <p id="stat-ingresados" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+          <p class="text-xs sm:text-sm font-medium text-slate-500">Pendientes</p>
+          <p id="stat-pendientes" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+      </section>
+
+      <!-- Carga Masiva (Excel/CSV) y Carga Individual -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Carga Excel / CSV -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-900">Importar desde Excel / CSV</h2>
+            <span class="text-xs font-medium bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">.xlsx · .xls · .csv</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">
+            Columnas requeridas: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold text-slate-700">NOMBRE</code>,
+            <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold text-slate-700">APELLIDO</code> y
+            <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold text-slate-700">DNI</code>. Los DNIs duplicados se omiten automáticamente.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input
+              id="file-input"
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-xl p-1"
+            />
+            <button
+              id="btn-import"
+              type="button"
+              class="shrink-0 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
+            >
+              Importar
+            </button>
+          </div>
+          <div id="import-feedback" class="mt-3 text-sm hidden rounded-xl px-3.5 py-2.5"></div>
+        </div>
+
+        <!-- Carga Individual -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <h2 class="text-base font-bold text-slate-900 mb-3">Agregar Invitado Individual</h2>
+          <form id="manual-form" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                id="input-nombre"
+                type="text"
+                placeholder="Nombre"
+                required
+                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <input
+                id="input-apellido"
+                type="text"
+                placeholder="Apellido"
+                required
+                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <input
+                id="input-dni"
+                type="text"
+                inputmode="numeric"
+                placeholder="DNI"
+                required
+                class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <div id="manual-feedback" class="text-sm hidden flex-1 rounded-xl px-3 py-2"></div>
+              <button
+                id="btn-add-manual"
+                type="submit"
+                class="ml-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition cursor-pointer"
+              >
+                Agregar
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Lista de Invitados -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 class="text-base font-bold text-slate-900">Lista de Invitados</h2>
+          <div class="relative w-full sm:w-80">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Buscar por nombre, apellido o DNI..."
+              class="w-full pl-10 pr-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <!-- Tabla Desktop -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3 px-5 font-semibold">Invitado</th>
+                <th class="py-3 px-5 font-semibold">DNI</th>
+                <th class="py-3 px-5 font-semibold">Estado</th>
+                <th class="py-3 px-5 font-semibold text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="guests-table-body" class="divide-y divide-slate-100 text-sm">
+              <tr>
+                <td colspan="4" class="py-10 text-center text-slate-400">Cargando invitados...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tarjetas Mobile -->
+        <div id="guests-cards-container" class="md:hidden divide-y divide-slate-100">
+          <div class="py-10 text-center text-slate-400 text-sm">Cargando invitados...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Ver / Descargar QR -->
+  <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 text-center relative">
+      <button
+        id="btn-close-qr"
+        type="button"
+        aria-label="Cerrar"
+        class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <h3 class="text-lg font-bold text-slate-900 mb-1">Entrada QR</h3>
+      <p id="qr-modal-subtitle" class="text-sm text-slate-500 mb-4"></p>
+      <div class="flex justify-center mb-5">
+        <canvas id="qr-canvas" class="border border-slate-200 rounded-xl shadow-xs max-w-full h-auto"></canvas>
+      </div>
+      <div class="flex gap-3">
+        <button
+          id="btn-download-qr"
+          type="button"
+          class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
+        >
+          Descargar PNG
+        </button>
+        <button
+          id="btn-close-qr-footer"
+          type="button"
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
+        >
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/admin.js"></script>
+</body>
+</html>
