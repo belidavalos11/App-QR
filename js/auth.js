@@ -18,6 +18,7 @@ import {
 export const SUPER_ADMIN_EMAILS = ["belidavalos.bd@gmail.com"];
 export const USERS_COLLECTION = "usuarios";
 export const INVITATIONS_COLLECTION = "invitaciones";
+export const TICKET_REQUESTS_COLLECTION = "solicitudes_entradas";
 
 export function isBootstrapSuperAdmin(email) {
   return SUPER_ADMIN_EMAILS.includes(String(email ?? "").trim().toLowerCase());
@@ -98,6 +99,11 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
           ? `<p class="mt-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">${escapeHtml(errorMsg)}</p>`
           : ""
       }
+      <div class="mt-5 pt-4 border-t border-zinc-100">
+        <a href="entrada.html" class="text-xs text-zinc-500 hover:text-zinc-900 font-medium transition">
+          ¿Sos invitado? Obtené o descargá tu entrada →
+        </a>
+      </div>
     `;
 
     const btn = content.querySelector("#btn-google-login");
@@ -245,7 +251,7 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
       userRef,
       async (snap) => {
         if (!snap.exists()) {
-          // Verificar si existe una invitación pre-aprobada para este email
+          // Verificar si existe una invitación de staff pre-aprobada para este email
           let invitedRole = null;
           let invitedApodo = "";
           try {
@@ -257,6 +263,19 @@ export function initAuthGuard({ onAuthorized, onUnauthorized }) {
             }
           } catch (invErr) {
             console.warn("No se pudo verificar invitación:", invErr);
+          }
+
+          // Si NO fue invitado como staff, verificar si ya es un Invitado (tiene solicitud de entrada)
+          if (!invitedRole) {
+            try {
+              const guestReqSnap = await getDoc(doc(db, TICKET_REQUESTS_COLLECTION, user.uid));
+              if (guestReqSnap.exists()) {
+                window.location.replace("./entrada.html");
+                return;
+              }
+            } catch (_) {
+              // Ignorar y continuar flujo normal
+            }
           }
 
           try {

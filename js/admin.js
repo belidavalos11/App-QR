@@ -1,11 +1,13 @@
 import { db } from "./firebase-config.js";
 import {
   INVITATIONS_COLLECTION,
+  TICKET_REQUESTS_COLLECTION,
   USERS_COLLECTION,
   initAuthGuard,
   isBootstrapSuperAdmin,
   logout
 } from "./auth.js";
+import { downloadTicketCanvas, renderTicketCanvas } from "./ticket-renderer.js";
 import {
   collection,
   doc,
@@ -25,9 +27,11 @@ const COLLECTION_NAME = "invitados";
 let invitados = [];
 let usuarios = [];
 let invitaciones = [];
+let solicitudesEntradas = [];
 let unsubscribeGuests = null;
 let unsubscribeUsers = null;
 let unsubscribeInvitations = null;
+let unsubscribeTicketRequests = null;
 let currentQrGuest = null;
 let currentUser = null;
 let currentIsSuperAdmin = false;
@@ -88,6 +92,11 @@ const btnSendInvite = document.getElementById("btn-send-invite");
 const inviteFeedback = document.getElementById("invite-feedback");
 const invitationsListWrapper = document.getElementById("invitations-list-wrapper");
 const invitationsListContainer = document.getElementById("invitations-list-container");
+
+const btnCopyGuestLink = document.getElementById("btn-copy-guest-link");
+const btnWaGuestLink = document.getElementById("btn-wa-guest-link");
+const badgeTicketRequests = document.getElementById("badge-ticket-requests");
+const ticketRequestsContainer = document.getElementById("ticket-requests-container");
 
 const qrModal = document.getElementById("qr-modal");
 const qrModalSubtitle = document.getElementById("qr-modal-subtitle");
@@ -266,6 +275,10 @@ function stopRealtimeListeners() {
     unsubscribeInvitations();
     unsubscribeInvitations = null;
   }
+  if (unsubscribeTicketRequests) {
+    unsubscribeTicketRequests();
+    unsubscribeTicketRequests = null;
+  }
 }
 
 initAuthGuard({
@@ -299,6 +312,8 @@ initAuthGuard({
     if (isSuperAdmin) {
       startUsersListener();
       startInvitationsListener();
+      startTicketRequestsListener();
+      setupGuestInviteLinks();
     } else {
       if (unsubscribeUsers) {
         unsubscribeUsers();
@@ -307,6 +322,10 @@ initAuthGuard({
       if (unsubscribeInvitations) {
         unsubscribeInvitations();
         unsubscribeInvitations = null;
+      }
+      if (unsubscribeTicketRequests) {
+        unsubscribeTicketRequests();
+        unsubscribeTicketRequests = null;
       }
     }
 
@@ -818,13 +837,15 @@ function startUsersListener() {
   );
 }
 
-function renderUsers() {
-  const pendingCount = usuarios.filter((u) => u.estado === "pendiente").length;
+function updatePendingBadges() {
+  const pendingStaff = usuarios.filter((u) => u.estado === "pendiente").length;
+  const pendingTickets = solicitudesEntradas.filter((r) => r.estado === "pendiente").length;
+  const totalPending = pendingStaff + pendingTickets;
 
-  if (pendingCount > 0) {
-    badgePendingUsers.textContent = `${pendingCount} ${pendingCount === 1 ? "pendiente" : "pendientes"}`;
+  if (totalPending > 0) {
+    badgePendingUsers.textContent = `${totalPending} ${totalPending === 1 ? "pendiente" : "pendientes"}`;
     badgePendingUsers.classList.remove("hidden");
-    menuPendingBadge.textContent = pendingCount;
+    menuPendingBadge.textContent = totalPending;
     menuPendingBadge.classList.remove("hidden");
     menuPendingDot.classList.remove("hidden");
   } else {
@@ -832,6 +853,17 @@ function renderUsers() {
     menuPendingBadge.classList.add("hidden");
     menuPendingDot.classList.add("hidden");
   }
+
+  if (pendingTickets > 0) {
+    badgeTicketRequests.textContent = `${pendingTickets} ${pendingTickets === 1 ? "pendiente" : "pendientes"}`;
+    badgeTicketRequests.classList.remove("hidden");
+  } else {
+    badgeTicketRequests.classList.add("hidden");
+  }
+}
+
+function renderUsers() {
+  updatePendingBadges();
 
   if (usuarios.length === 0) {
     usersListContainer.innerHTML = `<div class="py-8 text-center text-zinc-400 text-sm">Todavía no hay solicitudes ni usuarios registrados.</div>`;
@@ -1223,90 +1255,206 @@ invitationsListContainer.addEventListener("click", async (e) => {
 });
 
 // ==========================================
-// MODAL Y GENERACIÓN DE ENTRADA QR EN CANVAS
+// SOLICITUDES DE ENTRADAS DE INVITADOS (SOLO SUPER ADMIN)
 // ==========================================
-const TICKET_TEMPLATE_SRC = "./assets/ticket-template.jpg?v=2";
-let ticketTemplateImgPromise = null;
-
-function loadTicketTemplate() {
-  if (!ticketTemplateImgPromise) {
-    ticketTemplateImgPromise = new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = (err) => reject(err);
-      img.src = TICKET_TEMPLATE_SRC;
-    });
-  }
-  return ticketTemplateImgPromise;
+function getGuestPortalUrl() {
+  return new URL("entrada.html", window.location.href).href;
 }
 
+function setupGuestInviteLinks() {
+  const url = getGuestPortalUrl();
+  const msg = `Hola! Completá tus datos con Google para pedir tu entrada QR de CHAPTER:\n${url}`;
+  if (btnWaGuestLink) {
+    btnWaGuestLink.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  }
+}
+
+btnCopyGuestLink?.addEventListener("click", async () => {
+  const url = getGuestPortalUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    btnCopyGuestLink.textContent = "¡Copiado!";
+    setTimeout(() => (btnCopyGuestLink.textContent = "Copiar link"), 1500);
+  } catch (_) {
+    alert(url);
+  }
+});
+
+function startTicketRequestsListener() {
+  if (unsubscribeTicketRequests) return;
+
+  const reqCol = collection(db, TICKET_REQUESTS_COLLECTION);
+  unsubscribeTicketRequests = onSnapshot(
+    reqCol,
+    (snapshot) => {
+      solicitudesEntradas = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      }));
+
+      const order = { pendiente: 0, aprobada: 1, rechazada: 2 };
+      solicitudesEntradas.sort((a, b) => {
+        const diff = (order[a.estado] ?? 3) - (order[b.estado] ?? 3);
+        if (diff !== 0) return diff;
+        const timeA = a.creadoEn?.toMillis ? a.creadoEn.toMillis() : 0;
+        const timeB = b.creadoEn?.toMillis ? b.creadoEn.toMillis() : 0;
+        return timeB - timeA;
+      });
+
+      renderTicketRequests();
+    },
+    (err) => {
+      console.error("Error escuchando solicitudes de entradas:", err);
+      ticketRequestsContainer.innerHTML = `<div class="py-5 text-center text-red-600 text-xs px-3">Error al cargar solicitudes. Revisá las reglas de Firestore.</div>`;
+    }
+  );
+}
+
+function renderTicketRequests() {
+  updatePendingBadges();
+
+  if (solicitudesEntradas.length === 0) {
+    ticketRequestsContainer.innerHTML = `<div class="py-5 text-center text-zinc-400 text-xs">No hay solicitudes de entradas todavía.</div>`;
+    return;
+  }
+
+  ticketRequestsContainer.innerHTML = solicitudesEntradas
+    .map((req) => {
+      const uid = escapeHtml(req.uid || req.id);
+      const nombreCompleto = `${escapeHtml(req.nombre)} ${escapeHtml(req.apellido)}`;
+      const dni = escapeHtml(req.dni || "-");
+      const email = escapeHtml(req.email || "");
+
+      let badge = "";
+      let actions = "";
+
+      if (req.estado === "pendiente") {
+        badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Pendiente</span>`;
+        actions = `
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              data-ticket-action="approve"
+              data-uid="${uid}"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Aprobar entrada
+            </button>
+            <button
+              type="button"
+              data-ticket-action="reject"
+              data-uid="${uid}"
+              class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Rechazar
+            </button>
+          </div>
+        `;
+      } else if (req.estado === "aprobada") {
+        badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Aprobada</span>`;
+        actions = `<span class="text-xs text-emerald-700 font-medium">QR habilitado</span>`;
+      } else {
+        badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Rechazada</span>`;
+        actions = `
+          <button
+            type="button"
+            data-ticket-action="approve"
+            data-uid="${uid}"
+            class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Aprobar ahora
+          </button>
+        `;
+      }
+
+      return `
+        <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <p class="text-sm font-semibold text-zinc-900 truncate">${nombreCompleto}</p>
+              ${badge}
+            </div>
+            <p class="text-xs text-zinc-500 truncate mt-0.5">DNI: <span class="font-mono">${dni}</span> · ${email}</p>
+          </div>
+          <div class="shrink-0">${actions}</div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+ticketRequestsContainer?.addEventListener("click", async (e) => {
+  if (!currentIsSuperAdmin) return;
+  const btn = e.target.closest("button[data-ticket-action]");
+  if (!btn) return;
+
+  const action = btn.dataset.ticketAction;
+  const uid = btn.dataset.uid;
+  const req = solicitudesEntradas.find((r) => (r.uid || r.id) === uid);
+  if (!req) return;
+
+  btn.disabled = true;
+
+  try {
+    const reqRef = doc(db, TICKET_REQUESTS_COLLECTION, uid);
+
+    if (action === "reject") {
+      await updateDoc(reqRef, {
+        estado: "rechazada",
+        revisadoEn: serverTimestamp()
+      });
+      return;
+    }
+
+    if (action === "approve") {
+      const dniNorm = normalizeDni(req.dni);
+      // Si el DNI ya existía en la lista de invitados (ej. cargado desde Excel), reutilizar su token
+      const existingGuest = invitados.find((g) => normalizeDni(g.dni) === dniNorm);
+      const token = existingGuest ? (existingGuest.token || existingGuest.id) : crypto.randomUUID();
+
+      const batch = writeBatch(db);
+      if (!existingGuest) {
+        batch.set(doc(db, COLLECTION_NAME, token), {
+          nombre: String(req.nombre ?? "").trim() || "-",
+          apellido: String(req.apellido ?? "").trim() || "-",
+          dni: dniNorm,
+          email: String(req.email ?? "").trim().toLowerCase(),
+          uid,
+          token,
+          estado: "pendiente",
+          fechaIngreso: null,
+          creadoEn: serverTimestamp()
+        });
+      }
+
+      batch.update(reqRef, {
+        estado: "aprobada",
+        ticketToken: token,
+        revisadoEn: serverTimestamp()
+      });
+
+      await batch.commit();
+    }
+  } catch (err) {
+    console.error("Error procesando solicitud de entrada:", err);
+    alert("No se pudo procesar la solicitud. Revisá las reglas de Firestore.");
+    btn.disabled = false;
+  }
+});
+
+// ==========================================
+// MODAL Y GENERACIÓN DE ENTRADA QR EN CANVAS
+// ==========================================
 async function openQrModal(guest) {
   currentQrGuest = guest;
   const fullName = `${guest.nombre ?? ""} ${guest.apellido ?? ""}`.trim();
   qrModalSubtitle.textContent = `${fullName} · DNI ${guest.dni ?? ""}`;
 
-  // Renderizamos a 2x para máxima nitidez del QR y del texto al descargar/enviar por WhatsApp
-  const SCALE = 2;
-  const BASE_W = 576;
-  const BASE_H = 1024;
-  const canvasWidth = BASE_W * SCALE;
-  const canvasHeight = BASE_H * SCALE;
-
-  qrCanvas.width = canvasWidth;
-  qrCanvas.height = canvasHeight;
-
-  const ctx = qrCanvas.getContext("2d");
-
-  try {
-    const templateImg = await loadTicketTemplate();
-    ctx.drawImage(templateImg, 0, 0, canvasWidth, canvasHeight);
-  } catch (err) {
-    console.error("No se pudo cargar la plantilla de entrada:", err);
-    ctx.fillStyle = "#09090b";
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-  }
-
-  // Coordenadas exactas del recuadro blanco interior (preservando el brillo amarillo)
-  const boxX = 166 * SCALE;
-  const boxY = 573 * SCALE;
-  const boxSize = 243 * SCALE;
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(boxX, boxY, boxSize, boxSize);
-
-  // Generar QR conteniendo ÚNICAMENTE el token
-  const offscreen = document.createElement("canvas");
-  await window.QRCode.toCanvas(offscreen, guest.token || guest.id, {
-    width: boxSize,
-    margin: 2,
-    errorCorrectionLevel: "M",
-    color: {
-      dark: "#000000",
-      light: "#ffffff"
-    }
+  await renderTicketCanvas(qrCanvas, {
+    nombre: guest.nombre,
+    apellido: guest.apellido,
+    token: guest.token || guest.id
   });
-
-  ctx.drawImage(offscreen, boxX, boxY, boxSize, boxSize);
-
-  // Imprimir Nombre y Apellido en el espacio negro justo arriba del recuadro QR
-  const displayName = fullName.toUpperCase();
-  const maxTextWidth = (BASE_W - 64) * SCALE;
-  let fontSize = 18 * SCALE;
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  while (ctx.measureText(displayName).width > maxTextWidth && fontSize > 11 * SCALE) {
-    fontSize -= 2;
-    ctx.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  }
-
-  ctx.save();
-  ctx.shadowColor = "rgba(250, 204, 21, 0.45)";
-  ctx.shadowBlur = 10 * SCALE;
-  ctx.fillStyle = "#fef08a";
-  ctx.fillText(displayName, canvasWidth / 2, 549 * SCALE);
-  ctx.restore();
 
   qrModal.classList.remove("hidden");
   qrModal.classList.add("flex");
@@ -1320,15 +1468,7 @@ function closeQrModal() {
 
 btnDownloadQr.addEventListener("click", () => {
   if (!currentQrGuest) return;
-  const safeName = `${currentQrGuest.nombre}_${currentQrGuest.apellido}_${currentQrGuest.dni}`
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9_-]/g, "_");
-
-  const link = document.createElement("a");
-  link.download = `QR_${safeName}.png`;
-  link.href = qrCanvas.toDataURL("image/png");
-  link.click();
+  downloadTicketCanvas(qrCanvas, currentQrGuest);
 });
 
 btnCloseQr.addEventListener("click", closeQrModal);
