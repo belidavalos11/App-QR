@@ -64,12 +64,12 @@
       <p class="text-sm text-zinc-500 dark:text-zinc-400">Verificando sesión...</p>
     </section>
 
-    <!-- 2. Login con Google -->
+    <!-- 2. Login con Google o Email/Contraseña -->
     <section id="view-login" class="hidden bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 sm:p-7 text-center shadow-xl">
       <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 mb-2">Acceso Invitados</p>
       <h2 class="text-2xl font-black text-zinc-950 dark:text-white mb-2">Obtené tu Entrada QR</h2>
-      <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">
-        Iniciá sesión con tu cuenta de Google para completar tus datos y descargar tu entrada cuando sea aprobada.
+      <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5 leading-relaxed">
+        Iniciá sesión con Google o con cualquier correo (Hotmail, Outlook, etc.) para pedir y descargar tu entrada.
       </p>
       <button
         id="btn-guest-google-login"
@@ -84,7 +84,52 @@
         </svg>
         Continuar con Google
       </button>
+
+      <div class="my-4 flex items-center gap-3">
+        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+        <span class="text-[11px] uppercase tracking-wider text-zinc-400">o con otro correo</span>
+        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 mb-3 text-xs font-semibold">
+        <button type="button" id="guest-tab-register" class="py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer">Crear cuenta</button>
+        <button type="button" id="guest-tab-login" class="py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer">Ya tengo cuenta</button>
+      </div>
+
+      <form id="guest-email-form" class="space-y-2.5 text-left">
+        <input
+          id="guest-auth-email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="tuemail@hotmail.com"
+          class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <input
+          id="guest-auth-password"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="new-password"
+          placeholder="Contraseña (mín. 6 caracteres)"
+          class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <button
+          id="btn-guest-email-submit"
+          type="submit"
+          class="w-full bg-zinc-950 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm py-3 rounded-xl transition cursor-pointer"
+        >
+          Crear cuenta y continuar
+        </button>
+        <div id="guest-forgot-wrap" class="hidden text-center pt-0.5">
+          <button type="button" id="btn-guest-forgot" class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white underline cursor-pointer">
+            ¿Olvidaste tu contraseña?
+          </button>
+        </div>
+      </form>
+
       <p id="login-error" class="hidden mt-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-3 py-2"></p>
+      <p id="login-info" class="hidden mt-4 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-xl px-3 py-2"></p>
     </section>
 
     <!-- 3. Formulario de solicitud -->

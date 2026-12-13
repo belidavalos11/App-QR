@@ -1,6 +1,9 @@
 import { auth, db, googleProvider } from "./firebase-config.js";
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -66,7 +69,30 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function showGateState(state, { user = null, errorMsg = "" } = {}) {
+function mapAuthError(err) {
+  switch (err?.code) {
+    case "auth/popup-closed-by-user":
+      return "Cerraste la ventana de Google antes de completar el inicio de sesión.";
+    case "auth/unauthorized-domain":
+      return "Este dominio todavía no está autorizado en Firebase Authentication.";
+    case "auth/email-already-in-use":
+      return "Ese correo ya tiene cuenta. Probá en la pestaña 'Iniciar sesión'.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Correo o contraseña incorrectos.";
+    case "auth/weak-password":
+      return "La contraseña debe tener al menos 6 caracteres.";
+    case "auth/invalid-email":
+      return "Ingresá un correo electrónico válido.";
+    case "auth/operation-not-allowed":
+      return "Falta activar 'Correo electrónico/contraseña' en Firebase Authentication.";
+    default:
+      return "No se pudo completar el acceso. Intentá nuevamente.";
+  }
+}
+
+function showGateState(state, { user = null, errorMsg = "", infoMsg = "" } = {}) {
   const gate = ensureAuthGateElement();
   const content = gate.querySelector("#auth-content");
 
@@ -85,7 +111,7 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
 
   if (state === "login") {
     content.innerHTML = `
-      <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6">Iniciá sesión con tu cuenta de Google para acceder.</p>
+      <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5">Iniciá sesión para acceder al panel.</p>
       <button
         id="btn-google-login"
         type="button"
@@ -94,9 +120,58 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
         ${GOOGLE_ICON_SVG}
         Continuar con Google
       </button>
+
+      <div class="my-4 flex items-center gap-3">
+        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+        <span class="text-[11px] uppercase tracking-wider text-zinc-400">o con otro correo</span>
+        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 mb-3 text-xs font-semibold">
+        <button type="button" id="tab-email-login" class="py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer">Iniciar sesión</button>
+        <button type="button" id="tab-email-register" class="py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer">Crear cuenta</button>
+      </div>
+
+      <form id="email-auth-form" class="space-y-2.5 text-left">
+        <input
+          id="email-auth-input"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="tuemail@hotmail.com"
+          class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <input
+          id="password-auth-input"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="current-password"
+          placeholder="Contraseña (mín. 6 caracteres)"
+          class="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <button
+          id="btn-email-submit"
+          type="submit"
+          class="w-full bg-zinc-950 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm py-2.5 rounded-xl transition cursor-pointer"
+        >
+          Iniciar sesión
+        </button>
+        <div id="forgot-password-wrap" class="text-center pt-0.5">
+          <button type="button" id="btn-forgot-password" class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white underline cursor-pointer">
+            ¿Olvidaste tu contraseña?
+          </button>
+        </div>
+      </form>
+
       ${
         errorMsg
-          ? `<p class="mt-4 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-3 py-2">${escapeHtml(errorMsg)}</p>`
+          ? `<p class="mt-3 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 rounded-xl px-3 py-2">${escapeHtml(errorMsg)}</p>`
+          : ""
+      }
+      ${
+        infoMsg
+          ? `<p class="mt-3 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-xl px-3 py-2">${escapeHtml(infoMsg)}</p>`
           : ""
       }
       <div class="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800">
@@ -106,6 +181,67 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
       </div>
     `;
 
+    let authMode = "login";
+    const tabLogin = content.querySelector("#tab-email-login");
+    const tabRegister = content.querySelector("#tab-email-register");
+    const emailForm = content.querySelector("#email-auth-form");
+    const emailInput = content.querySelector("#email-auth-input");
+    const passInput = content.querySelector("#password-auth-input");
+    const submitBtn = content.querySelector("#btn-email-submit");
+    const forgotWrap = content.querySelector("#forgot-password-wrap");
+    const forgotBtn = content.querySelector("#btn-forgot-password");
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isLogin = mode === "login";
+      tabLogin.className = isLogin
+        ? "py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer"
+        : "py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer";
+      tabRegister.className = !isLogin
+        ? "py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer"
+        : "py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer";
+      submitBtn.textContent = isLogin ? "Iniciar sesión" : "Crear cuenta";
+      passInput.autocomplete = isLogin ? "current-password" : "new-password";
+      forgotWrap.classList.toggle("hidden", !isLogin);
+    }
+
+    tabLogin.addEventListener("click", () => setAuthMode("login"));
+    tabRegister.addEventListener("click", () => setAuthMode("register"));
+
+    emailForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim().toLowerCase();
+      const password = passInput.value;
+      if (!email || !password) return;
+
+      submitBtn.disabled = true;
+      submitBtn.classList.add("opacity-60");
+      try {
+        if (authMode === "register") {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+      } catch (err) {
+        console.error("Error acceso por email:", err);
+        showGateState("login", { errorMsg: mapAuthError(err) });
+      }
+    });
+
+    forgotBtn.addEventListener("click", async () => {
+      const email = emailInput.value.trim().toLowerCase();
+      if (!email) {
+        showGateState("login", { errorMsg: "Escribí primero tu correo arriba para enviarte el link de recuperación." });
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showGateState("login", { infoMsg: `Te enviamos un correo a ${email} para restablecer tu contraseña.` });
+      } catch (err) {
+        showGateState("login", { errorMsg: mapAuthError(err) });
+      }
+    });
+
     const btn = content.querySelector("#btn-google-login");
     btn.addEventListener("click", async () => {
       btn.disabled = true;
@@ -114,13 +250,7 @@ function showGateState(state, { user = null, errorMsg = "" } = {}) {
         await signInWithPopup(auth, googleProvider);
       } catch (err) {
         console.error("Error al iniciar sesión con Google:", err);
-        let msg = "No se pudo iniciar sesión con Google.";
-        if (err.code === "auth/popup-closed-by-user") {
-          msg = "Cerraste la ventana de Google antes de completar el inicio de sesión.";
-        } else if (err.code === "auth/unauthorized-domain") {
-          msg = "Este dominio todavía no está autorizado en Firebase Authentication.";
-        }
-        showGateState("login", { errorMsg: msg });
+        showGateState("login", { errorMsg: mapAuthError(err) });
       }
     });
     return;

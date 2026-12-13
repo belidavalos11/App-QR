@@ -2,7 +2,10 @@ import { auth, db, googleProvider } from "./firebase-config.js";
 import { downloadTicketCanvas, renderTicketCanvas } from "./ticket-renderer.js";
 import { initThemeToggle } from "./theme.js";
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -33,6 +36,16 @@ const views = {
 
 const btnGuestGoogleLogin = document.getElementById("btn-guest-google-login");
 const loginError = document.getElementById("login-error");
+const loginInfo = document.getElementById("login-info");
+
+const guestTabRegister = document.getElementById("guest-tab-register");
+const guestTabLogin = document.getElementById("guest-tab-login");
+const guestEmailForm = document.getElementById("guest-email-form");
+const guestAuthEmail = document.getElementById("guest-auth-email");
+const guestAuthPassword = document.getElementById("guest-auth-password");
+const btnGuestEmailSubmit = document.getElementById("btn-guest-email-submit");
+const guestForgotWrap = document.getElementById("guest-forgot-wrap");
+const btnGuestForgot = document.getElementById("btn-guest-forgot");
 
 const formUserEmail = document.getElementById("form-user-email");
 const guestRequestForm = document.getElementById("guest-request-form");
@@ -67,20 +80,106 @@ function normalizeDni(value) {
 }
 
 // ==========================================
-// LOGIN Y LOGOUT
+// LOGIN Y LOGOUT (GOOGLE + EMAIL/CONTRASEÑA)
 // ==========================================
+let guestAuthMode = "register";
+
+function mapGuestAuthError(err) {
+  switch (err?.code) {
+    case "auth/popup-closed-by-user":
+      return "Cerraste la ventana de Google antes de completar el acceso.";
+    case "auth/email-already-in-use":
+      return "Ese correo ya tiene cuenta. Tocá 'Ya tengo cuenta' para iniciar sesión.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Correo o contraseña incorrectos.";
+    case "auth/weak-password":
+      return "La contraseña debe tener al menos 6 caracteres.";
+    case "auth/invalid-email":
+      return "Ingresá un correo electrónico válido.";
+    case "auth/operation-not-allowed":
+      return "Falta activar 'Correo electrónico/contraseña' en Firebase Authentication.";
+    default:
+      return "No se pudo iniciar sesión. Intentá nuevamente.";
+  }
+}
+
+function setGuestAuthMode(mode) {
+  guestAuthMode = mode;
+  const isRegister = mode === "register";
+  guestTabRegister.className = isRegister
+    ? "py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer"
+    : "py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer";
+  guestTabLogin.className = !isRegister
+    ? "py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs transition cursor-pointer"
+    : "py-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 transition cursor-pointer";
+  btnGuestEmailSubmit.textContent = isRegister ? "Crear cuenta y continuar" : "Iniciar sesión";
+  guestAuthPassword.autocomplete = isRegister ? "new-password" : "current-password";
+  guestForgotWrap.classList.toggle("hidden", isRegister);
+  loginError.classList.add("hidden");
+  loginInfo.classList.add("hidden");
+}
+
+guestTabRegister.addEventListener("click", () => setGuestAuthMode("register"));
+guestTabLogin.addEventListener("click", () => setGuestAuthMode("login"));
+
+guestEmailForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loginError.classList.add("hidden");
+  loginInfo.classList.add("hidden");
+
+  const email = guestAuthEmail.value.trim().toLowerCase();
+  const password = guestAuthPassword.value;
+  if (!email || !password) return;
+
+  btnGuestEmailSubmit.disabled = true;
+  btnGuestEmailSubmit.classList.add("opacity-60");
+  try {
+    if (guestAuthMode === "register") {
+      await createUserWithEmailAndPassword(auth, email, password);
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+  } catch (err) {
+    console.error("Error acceso por email:", err);
+    loginError.textContent = mapGuestAuthError(err);
+    loginError.classList.remove("hidden");
+  } finally {
+    btnGuestEmailSubmit.disabled = false;
+    btnGuestEmailSubmit.classList.remove("opacity-60");
+  }
+});
+
+btnGuestForgot.addEventListener("click", async () => {
+  loginError.classList.add("hidden");
+  loginInfo.classList.add("hidden");
+  const email = guestAuthEmail.value.trim().toLowerCase();
+  if (!email) {
+    loginError.textContent = "Escribí primero tu correo arriba para enviarte el link de recuperación.";
+    loginError.classList.remove("hidden");
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    loginInfo.textContent = `Te enviamos un correo a ${email} para restablecer tu contraseña.`;
+    loginInfo.classList.remove("hidden");
+  } catch (err) {
+    loginError.textContent = mapGuestAuthError(err);
+    loginError.classList.remove("hidden");
+  }
+});
+
 btnGuestGoogleLogin.addEventListener("click", async () => {
   loginError.classList.add("hidden");
+  loginInfo.classList.add("hidden");
   btnGuestGoogleLogin.disabled = true;
   btnGuestGoogleLogin.classList.add("opacity-60");
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (err) {
     console.error("Error al iniciar sesión con Google:", err);
-    loginError.textContent =
-      err.code === "auth/popup-closed-by-user"
-        ? "Cerraste la ventana de Google antes de completar el acceso."
-        : "No se pudo iniciar sesión con Google. Intentá nuevamente.";
+    loginError.textContent = mapGuestAuthError(err);
     loginError.classList.remove("hidden");
   } finally {
     btnGuestGoogleLogin.disabled = false;
